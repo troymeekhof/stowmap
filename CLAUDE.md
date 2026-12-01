@@ -19,7 +19,7 @@ See the Files table in README.md. Key types:
 - `ScanStore`: per-volume saved index in `~/Library/Application Support/Stowmap/Index` (JSON + lzfse,
   entries under ~1 MB rolled up).
 
-## Features (as of 1.5)
+## Features (as of 1.6)
 
 Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Scan All Drives, Leave Feedback.
 - Maps (Map / Tree / File Types / Largest Files), Collector → Trash, or confirmed permanent delete on
@@ -37,6 +37,13 @@ Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Sc
   the queue bar on the Dock icon. Listing uses `DirLister.bulk`, a level at a time in parallel.
 - Icon rail (`TopTabs`, MainViews.swift) down the left edge: Drives / Duplicates / Copy & Verify, each with a progress ring.
   The sidebar is drives only. Duplicates has a tick box per scanned drive (`dupExcluded`).
+- Integrity (Integrity.swift, IntegrityMedia.swift, IntegrityScan.swift, IntegrityModel.swift,
+  Views/IntegrityViews.swift): checks every file under chosen folders. Order: checksum list (MHL 1.x,
+  ASC MHL, plain lists) → format check (MOV/MP4 frame by frame for ProRes/H.264/HEVC/DNx/MJPEG, MXF KLV
+  walk, ImageIO decode + PNG CRCs + JPEG markers, ZIP/gzip CRCs, RIFF/IFF, PDFKit, SQLite integrity_check)
+  → read every byte. Frame rules tripped by ~every frame are treated as an odd writer, not damage.
+  `IOMeter` times drive waits for the bottleneck line. `CopyHunt` finds copies by name (maps + backup
+  folders), compares bytes, restores in place keeping "Name (damaged).ext". Self-test: SelfTestIntegrity.swift.
 - Pace.swift: what each drive/link should manage; quiet notes only when a job is well under that.
 - Network shares are listed with `getattrlistbulk` (DirLister.bulk), falling back to readdir + stat.
 - `design/` is the visual source of truth (stageshow-ui mocks; see design/README.md).
