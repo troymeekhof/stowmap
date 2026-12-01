@@ -723,12 +723,13 @@ enum IntegrityChecker {
     /// Walks JPEG markers and makes sure the picture reaches its end marker.
     static func jpegMarkers(_ b: [UInt8]) -> (String, Int64)? {
         var i = 2
-        while i + 4 <= b.count {
+        while i + 2 <= b.count {
             guard b[i] == 0xFF else { return ("The picture's structure breaks \(whereIn(Int64(i))).", Int64(i)) }
             let m = b[i + 1]
             if m == 0xFF { i += 1; continue }                  // fill byte
             if m == 0xD9 { return nil }                         // end of image
             if m == 0x01 || (0xD0...0xD7).contains(m) { i += 2; continue }
+            guard i + 4 <= b.count else { break }
             let len = Int(b.be16(i + 2))
             guard len >= 2, i + 2 + len <= b.count else { return ("Cut off: the end of the picture is missing.", Int64(i)) }
             i += 2 + len
@@ -1002,8 +1003,15 @@ enum IntegrityChecker {
             var length: UInt64 = 0
             var consumed: Int64 = 0
             var broken = false
-            try r.stream(from: p, keepGoing: keepGoing) { buf, o in
-                guard let used = inf.feed(buf, last: o + Int64(buf.count) >= r.size, output: { out in
+            // The system decoder doesn't stop by itself when more bytes follow the packed data, so it is
+            // given exactly the packed part: everything up to the 8-byte trailer at the end of the file.
+            let packedEnd = r.size - 8
+            guard packedEnd > p else {
+                return IntegrityFinding(verdict: .damaged, format: shape, method: "Unpacked in full",
+                                        detail: "Cut off: the end of the file is missing.", damageOffset: r.size)
+            }
+            try r.stream(from: p, to: packedEnd, keepGoing: keepGoing) { buf, o in
+                guard let used = inf.feed(buf, last: o + Int64(buf.count) >= packedEnd, output: { out in
                     crc = CRC32.update(crc, out)
                     length += UInt64(out.count)
                 }) else { broken = true; return false }
@@ -1025,6 +1033,7 @@ enum IntegrityChecker {
             }
             members += 1
             off = p + consumed + 8
+            break                                  // one member: the trailer is the end of the file
         }
         return .good(shape, "Unpacked in full, checksum matches")
     }
