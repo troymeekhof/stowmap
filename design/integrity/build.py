@@ -55,7 +55,7 @@ def smooth(pts):
         d.append(f'C{c1[0]:.1f} {c1[1]:.1f} {c2[0]:.1f} {c2[1]:.1f} {p2[0]:.1f} {p2[1]:.1f}')
     return "".join(d)
 
-def speed_series(n=48, end=96.4):
+def speed_series(n=48, end=41.2):
     """Read speed over the whole check so far (MB/s): ramp, ~105 on big clips, dips on folders of small files."""
     v = []
     for i in range(n):
@@ -128,9 +128,9 @@ GOOD = [("ok", "A003_C003_1103QH.mov", BASE + "A-Cam/Card 02", FMT["mov"], "22.4
 def running_state():
     center = '<div class="pv">38<em>%</em></div><div class="ph">Checking</div>'
     stats = (stat("Checked", "412", "of 1,284 files") + stat("Read", "318 GB", "of 836 GB") +
-             stat("Time left", "about 1 hr 30 min", "at this speed") + stat("Elapsed", "52:10", "started 1:04 PM"))
+             stat("Time left", "about 3 hr 30 min", "at this speed") + stat("Elapsed", "52:10", "started 1:04 PM"))
     hero = (f'<div class="card irun">{ring(.38, 412 / 1284, center)}<div class="rside">'
-            f'<div class="spd"><b>96.4</b><span>MB/s</span><span class="grow"></span><div class="key"><span><i class="kc"></i>Read 38%</span><span><i class="kv"></i>Files 412 of 1,284</span></div></div>'
+            f'<div class="spd"><b>41.2</b><span>MB/s</span><span class="grow"></span><div class="key"><span><i class="kc"></i>Read 38%</span><span><i class="kv"></i>Files 412 of 1,284</span></div></div>'
             f'{spark(speed_series(), 813)}<div class="stats4">{stats}</div></div></div>')
     note = (f'<div class="pace">{icon("network")}<span>Limit right now: the network. 02_CLIENTS is answering at 41 MB/s; a 1 Gb/s link usually manages about 100. '
             'The server may be busy, or the Mac may be on Wi-Fi.</span></div>')

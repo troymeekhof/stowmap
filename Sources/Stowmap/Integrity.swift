@@ -288,11 +288,8 @@ final class Inflater {
     init?() {
         stream = UnsafeMutablePointer<compression_stream>.allocate(capacity: 1)
         out = UnsafeMutablePointer<UInt8>.allocate(capacity: outSize)
-        guard compression_stream_init(stream, COMPRESSION_STREAM_DECODE, COMPRESSION_ZLIB) == COMPRESSION_STATUS_OK else {
-            stream.deallocate()
-            out.deallocate()
-            return nil
-        }
+        // On failure the memory is released by deinit.
+        guard compression_stream_init(stream, COMPRESSION_STREAM_DECODE, COMPRESSION_ZLIB) == COMPRESSION_STATUS_OK else { return nil }
         ready = true
     }
 
@@ -306,7 +303,8 @@ final class Inflater {
     /// Once the stream ends, `finished` is true and the rest of the input is left unused.
     func feed(_ input: UnsafeRawBufferPointer, last: Bool, output: (UnsafeRawBufferPointer) -> Void) -> Int? {
         guard !finished else { return 0 }
-        guard let src = input.baseAddress?.assumingMemoryBound(to: UInt8.self) ?? (input.count == 0 ? UnsafePointer<UInt8>(out) : nil) else { return nil }
+        let src: UnsafePointer<UInt8>
+        if let b = input.baseAddress { src = b.assumingMemoryBound(to: UInt8.self) } else { src = UnsafePointer(out) }
         stream.pointee.src_ptr = src
         stream.pointee.src_size = input.count
         let flags: Int32 = last ? Int32(COMPRESSION_STREAM_FINALIZE.rawValue) : 0

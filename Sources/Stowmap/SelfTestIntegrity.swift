@@ -198,7 +198,8 @@ enum IntegrityTests {
             for i in 0..<n {
                 let size = 1500 + i * 37
                 if codec == "apch" {
-                    var s = be32(size) + Array("icpf".utf8) + be16(148) + be16(0) + Array("apl0".utf8) + be16(w) + be16(h)
+                    let head: [[UInt8]] = [be32(size), Array("icpf".utf8), be16(148), be16(0), Array("apl0".utf8), be16(w), be16(h)]
+                    var s = cat(head)
                     while s.count < size { s.append(UInt8(truncatingIfNeeded: s.count &* 7 | 1)) }
                     samples.append(s)
                 } else {
@@ -206,30 +207,35 @@ enum IntegrityTests {
                     let sei: [UInt8] = [0x06] + (0..<9).map { UInt8(truncatingIfNeeded: $0 * 11 + 3) }
                     var slice: [UInt8] = [0x65]
                     while slice.count < size - 8 - sei.count { slice.append(UInt8(truncatingIfNeeded: slice.count &* 7 | 1)) }
-                    samples.append(be32(sei.count) + sei + be32(slice.count) + slice)
+                    let nals: [[UInt8]] = [be32(sei.count), sei, be32(slice.count), slice]
+                    samples.append(cat(nals))
                 }
             }
             func moov(offsets: [Int]) -> [UInt8] {
-                var entry = [UInt8](repeating: 0, count: 6) + be16(1) + [UInt8](repeating: 0, count: 16) + be16(w) + be16(h)
-                entry += be32(0x0048_0000) + be32(0x0048_0000) + be32(0) + be16(1) + [UInt8](repeating: 0, count: 32) + be16(24) + be16(0xFFFF)
+                let e1: [[UInt8]] = [[UInt8](repeating: 0, count: 6), be16(1), [UInt8](repeating: 0, count: 16), be16(w), be16(h)]
+                let e2: [[UInt8]] = [be32(0x0048_0000), be32(0x0048_0000), be32(0), be16(1), [UInt8](repeating: 0, count: 32), be16(24), be16(0xFFFF)]
+                var entry = cat(e1) + cat(e2)
                 if codec == "avc1" { entry += box("avcC", [1, 0x64, 0, 0x28, 0xFF, 0xE0, 0]) }
                 let stsd = fullBox("stsd", be32(1) + box(codec, entry))
-                let stts = fullBox("stts", be32(1) + be32(n) + be32(1000))
-                let stsc = fullBox("stsc", be32(1) + be32(1) + be32(1) + be32(1))
-                let stsz = fullBox("stsz", be32(0) + be32(n) + samples.flatMap { be32($0.count) })
-                let stco = fullBox("stco", be32(n) + offsets.flatMap { be32($0) })
-                let stbl = box("stbl", stsd + stts + stsc + stsz + stco)
+                let stts = fullBox("stts", cat([be32(1), be32(n), be32(1000)]))
+                let stsc = fullBox("stsc", cat([be32(1), be32(1), be32(1), be32(1)]))
+                let sizes: [UInt8] = samples.flatMap { be32($0.count) }
+                let stsz = fullBox("stsz", cat([be32(0), be32(n), sizes]))
+                let offs: [UInt8] = offsets.flatMap { be32($0) }
+                let stco = fullBox("stco", cat([be32(n), offs]))
+                let stbl = box("stbl", cat([stsd, stts, stsc, stsz, stco]))
                 let dinf = box("dinf", fullBox("dref", be32(1) + fullBox("url ", flags: 1, [])))
-                let minf = box("minf", fullBox("vmhd", flags: 1, [UInt8](repeating: 0, count: 8)) + dinf + stbl)
-                let mdhd = fullBox("mdhd", be32(0) + be32(0) + be32(24000) + be32(n * 1000) + be16(0x55C4) + be16(0))
-                let hdlr = fullBox("hdlr", be32(0) + Array("vide".utf8) + [UInt8](repeating: 0, count: 12) + Array("Video\0".utf8))
-                let tkhd = fullBox("tkhd", flags: 3, be32(0) + be32(0) + be32(1) + be32(0) + be32(n * 1000)
-                                   + [UInt8](repeating: 0, count: 52) + be32(w << 16) + be32(h << 16))
-                let trak = box("trak", tkhd + box("mdia", mdhd + hdlr + minf))
-                let mvhd = fullBox("mvhd", be32(0) + be32(0) + be32(24000) + be32(n * 1000) + [UInt8](repeating: 0, count: 80))
-                return box("moov", mvhd + trak)
+                let vmhd = fullBox("vmhd", flags: 1, [UInt8](repeating: 0, count: 8))
+                let minf = box("minf", cat([vmhd, dinf, stbl]))
+                let mdhd = fullBox("mdhd", cat([be32(0), be32(0), be32(24000), be32(n * 1000), be16(0x55C4), be16(0)]))
+                let hdlr = fullBox("hdlr", cat([be32(0), Array("vide".utf8), [UInt8](repeating: 0, count: 12), Array("Video\0".utf8)]))
+                let tkhd = fullBox("tkhd", flags: 3, cat([be32(0), be32(0), be32(1), be32(0), be32(n * 1000),
+                                                          [UInt8](repeating: 0, count: 52), be32(w << 16), be32(h << 16)]))
+                let trak = box("trak", cat([tkhd, box("mdia", cat([mdhd, hdlr, minf]))]))
+                let mvhd = fullBox("mvhd", cat([be32(0), be32(0), be32(24000), be32(n * 1000), [UInt8](repeating: 0, count: 80)]))
+                return box("moov", cat([mvhd, trak]))
             }
-            let ftyp = box("ftyp", Array("qt  ".utf8) + be32(0) + Array("qt  ".utf8))
+            let ftyp = box("ftyp", cat([Array("qt  ".utf8), be32(0), Array("qt  ".utf8)]))
             let mdatPayload = samples.flatMap { $0 }
             let mdat = box("mdat", mdatPayload)
             var offsets: [Int] = []
@@ -237,7 +243,7 @@ enum IntegrityTests {
             var o = firstSample
             for s in samples { offsets.append(o); o += s.count }
             let index = moov(offsets: offsets)
-            let bytes = moovFirst ? ftyp + index + mdat : ftyp + mdat + index
+            let bytes = moovFirst ? cat([ftyp, index, mdat]) : cat([ftyp, mdat, index])
             return Built(bytes: bytes, frames: zip(offsets, samples).map { ($0, $1.count) })
         }
     }
@@ -246,8 +252,9 @@ enum IntegrityTests {
         static var secondKey = 0
         private static func key(_ last: [UInt8]) -> [UInt8] { [0x06, 0x0E, 0x2B, 0x34] + last }
         private static func klv(_ k: [UInt8], _ len: Int) -> [UInt8] {
-            k + [0x83, UInt8(len >> 16 & 0xFF), UInt8(len >> 8 & 0xFF), UInt8(len & 0xFF)]
-                + (0..<len).map { UInt8(truncatingIfNeeded: $0 &* 5 | 1) }
+            let size: [UInt8] = [0x83, UInt8(len >> 16 & 0xFF), UInt8(len >> 8 & 0xFF), UInt8(len & 0xFF)]
+            let value: [UInt8] = (0..<len).map { UInt8(truncatingIfNeeded: $0 &* 5 | 1) }
+            return cat([k, size, value])
         }
         static func build(footer: Bool) -> [UInt8] {
             let header = key([0x02, 0x05, 0x01, 0x01, 0x0D, 0x01, 0x02, 0x01, 0x01, 0x02, 0x04, 0x00])
@@ -281,9 +288,9 @@ enum IntegrityTests {
         let rate = 48_000, channels = 2, bits = 24
         let byteRate = rate * channels * bits / 8
         let audio = (0..<(byteRate * seconds)).map { UInt8(truncatingIfNeeded: $0 &* 29) }
-        let fmt = Array("fmt ".utf8) + le32(16) + le16(1) + le16(channels) + le32(rate) + le32(byteRate) + le16(channels * bits / 8) + le16(bits)
-        let data = Array("data".utf8) + le32(audio.count) + audio
-        return Array("RIFF".utf8) + le32(4 + fmt.count + data.count) + Array("WAVE".utf8) + fmt + data
+        let fmt = cat([Array("fmt ".utf8), le32(16), le16(1), le16(channels), le32(rate), le32(byteRate), le16(channels * bits / 8), le16(bits)])
+        let data = cat([Array("data".utf8), le32(audio.count), audio])
+        return cat([Array("RIFF".utf8), le32(4 + fmt.count + data.count), Array("WAVE".utf8), fmt, data])
     }
 
     private static func deflate(_ input: [UInt8]) -> [UInt8] {
@@ -305,19 +312,22 @@ enum IntegrityTests {
             let name = Array(f.name.utf8)
             let method = f.deflated ? 8 : 0
             let local = body.count
-            body += [0x50, 0x4B, 0x03, 0x04] + le16(20) + le16(0) + le16(method) + le16(0) + le16(0) + le32(crc)
-                + le32(packed.count) + le32(f.data.count) + le16(name.count) + le16(0) + name + packed
-            central += [0x50, 0x4B, 0x01, 0x02] + le16(20) + le16(20) + le16(0) + le16(method) + le16(0) + le16(0) + le32(crc)
-                + le32(packed.count) + le32(f.data.count) + le16(name.count) + le16(0) + le16(0) + le16(0) + le16(0)
-                + le32(0) + le32(local) + name
+            let localHeader: [[UInt8]] = [[0x50, 0x4B, 0x03, 0x04], le16(20), le16(0), le16(method), le16(0), le16(0), le32(crc),
+                                          le32(packed.count), le32(f.data.count), le16(name.count), le16(0), name, packed]
+            body += cat(localHeader)
+            let entry: [[UInt8]] = [[0x50, 0x4B, 0x01, 0x02], le16(20), le16(20), le16(0), le16(method), le16(0), le16(0), le32(crc),
+                                    le32(packed.count), le32(f.data.count), le16(name.count), le16(0), le16(0), le16(0), le16(0),
+                                    le32(0), le32(local), name]
+            central += cat(entry)
         }
-        let end = [0x50, 0x4B, 0x05, 0x06] + le16(0) + le16(0) + le16(files.count) + le16(files.count)
-            + le32(central.count) + le32(body.count) + le16(0)
-        return body + central + end
+        let end: [[UInt8]] = [[0x50, 0x4B, 0x05, 0x06], le16(0), le16(0), le16(files.count), le16(files.count),
+                              le32(central.count), le32(body.count), le16(0)]
+        return cat([body, central, cat(end)])
     }
 
     private static func gzipFile(_ input: [UInt8]) -> [UInt8] {
-        [0x1F, 0x8B, 0x08, 0x00, 0, 0, 0, 0, 0x00, 0x03] + deflate(input) + le32(Int(CRC32.of(input))) + le32(input.count)
+        let parts: [[UInt8]] = [[0x1F, 0x8B, 0x08, 0x00, 0, 0, 0, 0, 0x00, 0x03], deflate(input), le32(Int(CRC32.of(input))), le32(input.count)]
+        return cat(parts)
     }
 }
 
@@ -326,7 +336,9 @@ private func be32(_ v: Int) -> [UInt8] { [UInt8(v >> 24 & 0xFF), UInt8(v >> 16 &
 private func be16(_ v: Int) -> [UInt8] { [UInt8(v >> 8 & 0xFF), UInt8(v & 0xFF)] }
 private func le32(_ v: Int) -> [UInt8] { [UInt8(v & 0xFF), UInt8(v >> 8 & 0xFF), UInt8(v >> 16 & 0xFF), UInt8(v >> 24 & 0xFF)] }
 private func le16(_ v: Int) -> [UInt8] { [UInt8(v & 0xFF), UInt8(v >> 8 & 0xFF)] }
-private func box(_ type: String, _ payload: [UInt8]) -> [UInt8] { be32(8 + payload.count) + Array(type.utf8) + payload }
+private func cat(_ parts: [[UInt8]]) -> [UInt8] { parts.flatMap { $0 } }
+private func box(_ type: String, _ payload: [UInt8]) -> [UInt8] { cat([be32(8 + payload.count), Array(type.utf8), payload]) }
 private func fullBox(_ type: String, flags: Int = 0, _ payload: [UInt8]) -> [UInt8] {
-    box(type, [0, UInt8(flags >> 16 & 0xFF), UInt8(flags >> 8 & 0xFF), UInt8(flags & 0xFF)] + payload)
+    let head: [UInt8] = [0, UInt8(flags >> 16 & 0xFF), UInt8(flags >> 8 & 0xFF), UInt8(flags & 0xFF)]
+    return box(type, cat([head, payload]))
 }

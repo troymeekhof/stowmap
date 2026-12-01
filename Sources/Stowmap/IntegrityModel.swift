@@ -178,7 +178,15 @@ final class IntegrityModel: ObservableObject {
         pending = 0
         pendingCount = 0
         if graph.count >= 480 {
-            graph = stride(from: 0, to: graph.count - 1, by: 2).map { (graph[$0] + graph[$0 + 1]) / 2 }
+            var half: [Double] = []
+            half.reserveCapacity(graph.count / 2)
+            var k = 0
+            while k + 1 < graph.count {
+                let a: Double = graph[k], b: Double = graph[k + 1]
+                half.append((a + b) / 2)
+                k += 2
+            }
+            graph = half
             graphStride *= 2
         }
     }
