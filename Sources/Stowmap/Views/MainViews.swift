@@ -27,6 +27,8 @@ struct ContentView: View {
                     DuplicatesView().transition(.opacity)
                 case .copy:
                     CopyView().transition(.opacity)
+                case .integrity:
+                    IntegrityView().transition(.opacity)
                 case .drive:
                     if let session = model.selected {
                         DetailView(session: session)
@@ -72,6 +74,7 @@ struct ContentView: View {
 struct TopTabs: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var transfer: TransferModel
+    @EnvironmentObject var integrity: IntegrityModel
 
     var body: some View {
         VStack(spacing: 6) {
@@ -81,6 +84,9 @@ struct TopTabs: View {
                  busy: dupBusy, fraction: dupFraction, status: "Duplicates: " + dupStatus) { model.pane = .duplicates }
             item("Copy", "square.and.arrow.down.on.square.fill", selected: model.pane == .copy,
                  busy: transfer.isBusy, fraction: transfer.busyFraction, status: "Copy & Verify: " + copyStatus) { model.pane = .copy }
+            item("Integrity", "checkmark.shield.fill", selected: model.pane == .integrity,
+                 busy: integrity.isBusy, fraction: integrity.phase == .running ? integrity.fraction : nil,
+                 status: "Integrity: " + integrity.statusLine) { model.pane = .integrity }
             Spacer(minLength: 0)
         }
         .padding(.top, 46)      // clear of the window's close, minimise and zoom buttons

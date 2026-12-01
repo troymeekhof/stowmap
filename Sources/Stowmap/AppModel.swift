@@ -473,7 +473,7 @@ final class AppModel: ObservableObject {
     }
 
     /// What the main area shows: one drive's map, search results, or duplicates.
-    enum Pane { case drive, search, duplicates, copy }
+    enum Pane { case drive, search, duplicates, copy, integrity }
     @Published var pane: Pane = .drive
     /// Asks before erasing items on a volume that has no Trash.
     @Published var deletePrompt = false
@@ -653,6 +653,24 @@ final class AppModel: ObservableObject {
             return TreeRoot(id: s.volume.id, name: s.volume.name, root: r.root, date: r.date, fromCache: r.fromCache)
         }
         .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    /// Files with one of these names on the mapped drives: name → where, which drive, how big.
+    func filesNamed(_ names: Set<String>) -> [String: [(path: String, volume: String, size: Int64)]] {
+        var out: [String: [(path: String, volume: String, size: Int64)]] = [:]
+        guard !names.isEmpty else { return out }
+        for r in scannedRoots() {
+            var stack = [r.root]
+            while let n = stack.popLast() {
+                for c in n.children {
+                    if c.kind == .folder { stack.append(c) }
+                    else if c.kind == .file && names.contains(c.name) {
+                        out[c.name, default: []].append((c.path, r.name, c.logical > 0 ? c.logical : c.size))
+                    }
+                }
+            }
+        }
+        return out
     }
 
     var unscannedNames: [String] {

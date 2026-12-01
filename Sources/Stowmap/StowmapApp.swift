@@ -15,6 +15,7 @@ struct StowmapApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = AppModel()
     @StateObject private var transfer = TransferModel()
+    @StateObject private var integrity = IntegrityModel()
 
     init() {
         _ = Updater.shared   // start Sparkle at launch so daily background checks run
@@ -25,12 +26,16 @@ struct StowmapApp: App {
             ContentView()
                 .environmentObject(model)
                 .environmentObject(transfer)
+                .environmentObject(integrity)
                 .environmentObject(Updater.shared)
                 .frame(minWidth: 1100, minHeight: 640)
                 .background(Theme.windowBackground)
                 .ignoresSafeArea()
                 .preferredColorScheme(.dark)
-                .onAppear { transfer.expectedFiles = { [weak model] path in model?.fileCount(atPath: path) } }
+                .onAppear {
+                    transfer.expectedFiles = { [weak model] path in model?.fileCount(atPath: path) }
+                    integrity.findOnDrives = { [weak model] names in model?.filesNamed(names) ?? [:] }
+                }
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)

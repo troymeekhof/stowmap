@@ -88,7 +88,7 @@ func droppedURLs(_ providers: [NSItemProvider], then: @escaping ([URL]) -> Void)
 }
 
 /// A card that accepts dropped files and shows a dashed outline while something hovers over it.
-private struct DropCard<Content: View>: View {
+struct DropCard<Content: View>: View {
     var title: String
     var symbol: String
     var onDrop: ([URL]) -> Void
@@ -116,7 +116,7 @@ private struct DropCard<Content: View>: View {
     }
 }
 
-private struct EmptyDrop: View {
+struct EmptyDrop: View {
     var symbol: String
     var text: String
     var body: some View {

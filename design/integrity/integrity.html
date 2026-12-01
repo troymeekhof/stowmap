@@ -1,0 +1,437 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Stowmap Integrity design</title><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>*{box-sizing:border-box;margin:0}
+body{background:#050507;font:13px/1.3 Inter,system-ui,-apple-system,sans-serif;color:#fff;padding:40px;display:grid;gap:40px;justify-content:center;-webkit-font-smoothing:antialiased}
+body.one{padding:0;gap:0;background:none}
+.win[hidden]{display:none}
+.win{width:1200px;height:780px;border-radius:12px;overflow:hidden;display:flex;background:linear-gradient(#12121a,#08080d);box-shadow:0 0 0 1px rgba(255,255,255,.08),0 30px 60px -12px rgba(0,0,0,.6)}
+body.one .win{border-radius:0;box-shadow:none}
+.i{width:14px;height:14px;fill:currentColor;flex:none;display:block}
+.grow{flex:1}
+b{font-weight:600}
+small{font-size:10px;font-weight:600;color:rgba(255,255,255,.55);letter-spacing:.01em}
+.num,.rs,.rp,.cv,.vs,.hs,.stats b,.ct b{font-variant-numeric:tabular-nums}
+
+/* sidebar */
+.side{width:250px;flex:none;background:rgba(0,0,0,.18);border-right:1px solid rgba(255,255,255,.06);display:flex;flex-direction:column;position:relative}
+.lights{position:absolute;top:13px;left:13px;display:flex;gap:8px}
+.lights b{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12)}
+.lights b:nth-child(1){background:#ff5f57}.lights b:nth-child(2){background:#febc2e}.lights b:nth-child(3){background:#28c840}
+.brand{display:flex;align-items:center;gap:8px;padding:44px 18px 14px;font-size:18px;font-weight:700;letter-spacing:-.01em}
+.brand img{width:26px;height:26px;margin:-2px}
+.vols{flex:1;padding:0 10px;display:flex;flex-direction:column;gap:4px}
+.grp{font-size:10px;font-weight:600;color:rgba(255,255,255,.35);padding:10px 8px 2px}
+.grp:first-child{padding-top:0}
+.vol{display:flex;gap:10px;align-items:center;padding:8px;border-radius:12px}
+.vol.on{background:rgba(255,255,255,.09)}
+.vic{width:32px;height:32px;border-radius:9px;background:rgba(255,255,255,.08);display:grid;place-items:center;flex:none}
+.vol.on .vic{background:linear-gradient(135deg,#8C5CFF,#40D9FF)}
+.vic .i{width:16px;height:16px}
+.vtx{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.vn{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600}
+.vn span:first-child{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vn .ok{width:11px;height:11px;color:rgba(89,230,153,.8)}
+.vs{font-size:10px;color:rgba(255,255,255,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spin{width:11px;height:11px;border-radius:50%;border:1.5px solid rgba(255,255,255,.2);border-top-color:#40D9FF}
+.meter{height:4px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:99px;min-width:4px}
+.meter.big{height:6px;margin-top:-4px}
+.sfoot{display:flex;align-items:center;justify-content:space-between;padding:12px;border-top:1px solid rgba(255,255,255,.06)}
+.gear{color:rgba(255,255,255,.55);margin-right:4px}
+
+/* buttons */
+button{font:600 12px/1 Inter,system-ui,sans-serif;color:#fff;border:0;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.quiet{padding:7px 12px;border-radius:99px;background:rgba(255,255,255,.10);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.quiet .i{width:13px;height:13px}
+.quiet.cy{color:#40D9FF;background:rgba(64,217,255,.10);box-shadow:inset 0 0 0 1px rgba(64,217,255,.16)}
+.quiet.red{color:#FF6666;background:rgba(255,102,102,.10);box-shadow:inset 0 0 0 1px rgba(255,102,102,.16)}
+.glow{padding:10px 18px;border-radius:99px;font-size:13px;background:linear-gradient(135deg,#8C5CFF,#40D9FF);box-shadow:0 3px 12px rgba(140,92,255,.45)}
+.ib{width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.06);display:grid;place-items:center;color:rgba(255,255,255,.55);flex:none}
+.ib .i{width:12px;height:12px}
+.ib.ghost{background:none;color:transparent}
+.hot .ib.ghost{background:rgba(255,255,255,.06);color:rgba(255,255,255,.55)}
+.ib.amber{color:#FFC74D;background:rgba(255,199,77,.14)}
+.ib.none{visibility:hidden}
+
+/* main */
+.main{flex:1;min-width:0;padding:30px 22px 18px;display:flex;flex-direction:column;gap:14px}
+.head{display:flex;align-items:center;gap:10px}
+.ht{flex:1;min-width:0}
+.h1{font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+.hs{font-size:12px;color:rgba(255,255,255,.55);margin-top:3px;white-space:pre}
+.hr{display:flex;align-items:center;gap:8px}
+.more{width:17px;height:17px;color:rgba(255,255,255,.55)}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border-radius:99px;font-size:10.5px;font-weight:600;line-height:1.3}
+.pill i{width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 4px currentColor}
+.pill.g{color:#59E699;background:rgba(89,230,153,.15)}.pill.c{color:#40D9FF;background:rgba(64,217,255,.15)}
+
+.tabs{display:flex;width:560px;padding:4px;border-radius:99px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.10)}
+.tab{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 0;border-radius:99px;font-size:12.5px;font-weight:600;color:rgba(255,255,255,.55)}
+.tab .i{width:13px;height:13px}
+.tab.on{color:#fff;background:linear-gradient(rgba(64,217,255,.30),rgba(64,217,255,.20));box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18)}
+
+.crumbs{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:rgba(255,255,255,.55);margin:-2px 0}
+.crumbs .ib{margin-right:2px}
+.crumbs .cur{color:#fff;font-weight:700}
+.crumbs .sep{width:8px;height:8px;color:rgba(255,255,255,.35)}
+.crumbs .ib:last-child{margin:0}
+
+.card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10);border-radius:16px}
+.split{flex:1;min-height:0;display:flex;gap:14px}
+.dcard{width:372px;flex:none;position:relative;display:grid;place-items:center;padding:16px}
+.dcard.col{display:flex;flex-direction:column;gap:14px;padding:20px 16px 16px}
+.dwrap{position:relative;display:grid;place-items:center}
+.donut{display:block;overflow:visible}
+.center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-align:center;pointer-events:none}
+.cl{font-size:12px;font-weight:600}.cl.dim{color:rgba(255,255,255,.55)}
+.cv{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.cs{font-size:11px;color:rgba(255,255,255,.55)}
+
+.list{flex:1;min-width:0;padding:8px;overflow:hidden;display:flex;flex-direction:column;gap:2px;-webkit-mask-image:linear-gradient(#000 calc(100% - 56px),transparent calc(100% - 6px));mask-image:linear-gradient(#000 calc(100% - 56px),transparent calc(100% - 6px))}
+.row{display:grid;grid-template-columns:8px 18px minmax(0,1fr) 80px 68px 38px 24px 24px 10px;align-items:center;gap:9px;padding:8px 10px;border-radius:10px;font-size:12.5px}
+.row.hot,.trow.hot,.frow.hot{background:rgba(255,255,255,.08)}
+.dot{width:8px;height:8px;border-radius:50%;display:block;flex:none}
+.ric{display:grid;place-items:center;width:18px;color:rgba(255,255,255,.55)}
+.ric .i{width:15px;height:15px}
+.rn{display:flex;align-items:center;gap:6px;min-width:0;font-weight:600}
+.rn>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hid .rn>span:first-child{color:rgba(255,255,255,.7)}
+.tag{display:grid;place-items:center;color:rgba(255,255,255,.4);flex:none}.tag .i{width:11px;height:11px}
+.rs{text-align:right;font-weight:600;white-space:nowrap}
+.rp{text-align:right;font-size:11px;color:rgba(255,255,255,.55)}
+.chev{width:10px;height:10px;color:rgba(255,255,255,.35)}
+.row .ib:last-of-type{margin-left:-5px}
+
+/* collector */
+.coll{display:flex;align-items:center;gap:12px;padding:10px 12px}
+.tray{width:18px;height:18px;color:#FFC74D}
+.ct{display:flex;flex-direction:column;gap:2px}.ct b{font-size:13px;font-weight:700;white-space:pre}
+.chips{flex:1;display:flex;gap:6px;overflow:hidden}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:99px;background:rgba(255,255,255,.08);font-size:11px;font-weight:500;white-space:nowrap}
+.chip em{font-style:normal;font-size:10px;color:rgba(255,255,255,.55)}
+.chip .x{width:8px;height:8px;color:rgba(255,255,255,.55)}
+
+/* tree + largest */
+.tree{flex:1}
+.search{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:10px;background:rgba(255,255,255,.05);font-size:12.5px;color:rgba(255,255,255,.35);margin-bottom:4px;min-height:38px}
+.search .i{width:12px;height:12px;color:rgba(255,255,255,.55)}
+.search em{font-style:normal;font-size:11px;color:rgba(255,255,255,.55);padding-right:6px;white-space:pre;font-variant-numeric:tabular-nums}
+.trow{display:grid;grid-template-columns:12px 18px minmax(0,1fr) 96px 40px 72px 24px 24px;align-items:center;gap:8px;padding:5px 10px 5px 10px;border-radius:8px;font-size:12.5px}
+.trow .rn{font-weight:400}.trow .rn.fw{font-weight:600}
+.trow .ib:last-child{margin-left:-3px}
+.car{width:12px;display:grid;place-items:center;color:rgba(255,255,255,.55)}
+.car .i{width:9px;height:9px}
+.car.open .i{transform:rotate(90deg)}
+.frow{display:grid;grid-template-columns:22px 18px minmax(0,1fr) 96px 72px 24px 24px 24px;align-items:center;gap:8px;padding:6px 10px;border-radius:8px}
+.frow .ib+.ib{margin-left:-3px}
+.rk{text-align:right;font-size:10.5px;font-weight:600;color:rgba(255,255,255,.35);font-variant-numeric:tabular-nums}
+.fn{display:flex;flex-direction:column;gap:2px;min-width:0}
+.fn b,.fn small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fn b{font-size:12.5px}.fn small{font-weight:400;color:rgba(255,255,255,.35)}
+
+/* types */
+.legend{align-self:stretch;display:flex;flex-direction:column;gap:7px;padding:0 4px}
+.lg{display:grid;grid-template-columns:8px 16px minmax(0,1fr) auto 68px;align-items:center;gap:8px;font-size:11.5px}
+.lg .ric{width:16px}.lg .ric .i{width:12px;height:12px}
+.lc{font-size:10.5px;color:rgba(255,255,255,.35);font-variant-numeric:tabular-nums}
+.lg .rs{font-size:11.5px}
+.ctitle{font-size:11px;font-weight:600;color:rgba(255,255,255,.55);padding:8px 10px 6px}
+.erow{display:grid;grid-template-columns:8px 86px 150px minmax(0,1fr) 56px 72px;align-items:center;gap:10px;padding:7px 10px;font-size:12.5px}
+.en{font:600 12.5px/1.3 "JetBrains Mono",ui-monospace,monospace}
+.ec{font-size:11px;color:rgba(255,255,255,.55);white-space:nowrap}
+
+/* idle + scanning */
+.hero{width:372px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:28px}
+.ringw{position:relative;width:216px;height:216px}
+.ringw .cv{font-size:30px}
+.stats{display:flex;gap:32px}
+.stats div{display:flex;flex-direction:column;gap:3px}
+.stats b{font-size:14px}
+.path{font:11px/1.3 "JetBrains Mono",ui-monospace,monospace;color:rgba(255,255,255,.55)}
+.it{font-size:18px;font-weight:700;letter-spacing:-.01em}
+.ip{font-size:12.5px;line-height:1.45;color:rgba(255,255,255,.55);max-width:300px;text-align:center;margin-top:-10px}
+
+.list.plain{-webkit-mask-image:none;mask-image:none;padding:8px 8px 12px}
+.fact{display:flex;justify-content:space-between;gap:12px;padding:8px 10px;font-size:12.5px;border-radius:8px}
+.fact span{color:rgba(255,255,255,.55)}
+.fact b{font-variant-numeric:tabular-nums}
+.fact+.fact{box-shadow:0 -1px 0 rgba(255,255,255,.05)}
+.ctitle.gap{margin-top:14px}
+.tk{font:11px/1.3 "JetBrains Mono",ui-monospace,monospace;color:rgba(255,255,255,.6);padding:5px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.get{display:flex;align-items:center;gap:12px;padding:8px 10px}
+.gi{width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.07);display:grid;place-items:center;flex:none;color:#40D9FF}
+.gi .i{width:15px;height:15px}
+.get span:last-child{display:flex;flex-direction:column;gap:3px}
+.get b{font-size:12.5px}.get small{font-size:11.5px;font-weight:400;color:rgba(255,255,255,.55)}
+
+/* ---- 1.3 sidebar: search, tools, scan progress, Scan All ---- */
+.brand{padding-bottom:12px}
+.sbox{margin:0 10px 8px;height:30px;flex:none;border-radius:9px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);display:flex;align-items:center;gap:7px;padding:0 9px;font-size:12px;color:rgba(255,255,255,.4);position:relative;overflow:hidden}
+.sbox .i{width:12px;height:12px;color:rgba(255,255,255,.55)}
+.sbox .q{flex:1;white-space:nowrap;overflow:hidden}
+.sbox kbd{font:600 10.5px/1 Inter,system-ui,sans-serif;color:rgba(255,255,255,.35)}
+.sbox.on{color:#fff;background:rgba(255,255,255,.10);box-shadow:inset 0 0 0 1.5px rgba(64,217,255,.65)}
+.sbox .clr{color:rgba(255,255,255,.4)}
+.sprog{position:absolute;left:0;bottom:0;height:2px;border-radius:2px;background:linear-gradient(90deg,#8C5CFF,#40D9FF)}
+.tools{padding:0 10px;display:flex;flex-direction:column;gap:4px;margin-bottom:10px;flex:none}
+.vols{gap:3px}
+.vol{padding:7px 8px}
+.meter.work i{background:#40D9FF}
+.meter.scan{height:6px}
+.meter.scan i{background:linear-gradient(90deg,#8C5CFF,#40D9FF)}
+.vs.cy{color:#40D9FF}.vs.g{color:#59E699}.vs.am{color:#FFC74D}
+.sfoot{flex-direction:column;align-items:stretch;gap:8px;padding:10px 12px 12px}
+.sfr{display:flex;align-items:center;justify-content:space-between}
+.scanall{height:32px;justify-content:center;padding:0 12px}
+.scanall.run{display:flex;align-items:center;gap:6px;padding:0 4px 0 12px;border-radius:99px;background:rgba(64,217,255,.10);box-shadow:inset 0 0 0 1px rgba(64,217,255,.16)}
+.sat{flex:1;font-size:10.5px;font-weight:600;color:#40D9FF;white-space:nowrap}
+.quiet.sm{padding:6px 10px;font-size:11px;flex:none}
+.quiet.sm .i{width:10px;height:10px}
+
+/* ---- shared 1.3 parts ---- */
+.seg{display:flex;padding:3px;border-radius:99px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.10)}
+.seg span{display:flex;align-items:center;gap:6px;padding:7px 16px;border-radius:99px;font-size:12px;font-weight:600;line-height:1;color:rgba(255,255,255,.55);white-space:nowrap}
+.seg span .i{width:12px;height:12px}
+.seg span.on{color:#fff;background:linear-gradient(rgba(64,217,255,.30),rgba(64,217,255,.20));box-shadow:inset 0 0 0 .5px rgba(255,255,255,.18)}
+.badge{display:inline-flex;align-items:center;gap:4px;height:17px;padding:0 6px 0 5px;border-radius:5px;background:rgba(255,255,255,.08);font-size:10.5px;font-weight:600;line-height:1;color:rgba(255,255,255,.82);white-space:nowrap;flex:none}
+.badge i{display:grid}.badge .i{width:10px;height:10px}
+.loc{display:flex;align-items:center;gap:6px;min-width:0}
+.loc small,.dloc small{font-size:11px;font-weight:400;color:rgba(255,255,255,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sic{width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,.07);display:grid;place-items:center;flex:none}
+.sic .i{width:14px;height:14px}
+.cd{width:9px!important;height:9px!important;color:rgba(255,255,255,.55)}
+.glow.sm{padding:8px 14px;font-size:12px}
+.glow.sm .i{width:12px;height:12px}
+.glow.xl{height:46px;padding:0 34px;font-size:15px;box-shadow:0 6px 20px rgba(140,92,255,.45)}
+.glow.xl .i{width:16px;height:16px}
+.pill .i{width:11px;height:11px}
+.pill.a{color:#FFC74D;background:rgba(255,199,77,.14)}
+.vic[style]{background:rgba(255,255,255,.08)}
+mark{background:none;color:#40D9FF}
+
+/* search */
+.based{font-size:11.5px;line-height:1.4;color:rgba(255,255,255,.55);margin:-4px 0 -2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.based b{color:rgba(255,255,255,.8)}
+.srow{display:grid;grid-template-columns:28px minmax(0,1fr) 96px 72px 24px 24px 24px;align-items:center;gap:10px;padding:6px 10px;border-radius:10px}
+.srow.hot{background:rgba(255,255,255,.08)}
+.srow .fn{gap:3px}
+.srow .ib+.ib{margin-left:-4px}.srow .ib+.ib+.ib{margin-left:-8px}
+
+/* duplicates */
+.dups{gap:6px}
+.dset{border-radius:12px;background:rgba(255,255,255,.035);flex:none}
+.dset.open{background:rgba(255,255,255,.06)}
+.drow{display:grid;grid-template-columns:12px 28px minmax(0,1fr) 150px 158px 24px;align-items:center;gap:10px;padding:10px 12px 10px 10px}
+.dbody{display:flex;flex-direction:column;gap:5px;min-width:0}
+.dt{font-size:13px}
+.dloc{display:flex;align-items:center;gap:6px;min-width:0;height:22px}
+.ib.sm{width:22px;height:22px}.ib.sm .i{width:11px;height:11px}
+.dstat{display:flex;flex-direction:column;gap:3px;text-align:right}
+.dstat b{font-size:13px;font-variant-numeric:tabular-nums;white-space:pre}
+.dstat small{font-weight:400;font-size:11px;color:rgba(255,255,255,.55);white-space:pre}
+.dver{display:flex;justify-content:flex-end}
+.vprog{display:flex;align-items:center;gap:8px;width:100%}
+.vprog .meter{flex:1;height:6px}
+.vprog .num{font-size:11.5px;font-weight:600;color:#40D9FF}
+.dfiles{padding:0 12px 8px 60px;display:flex;flex-direction:column}
+.dfile{display:grid;grid-template-columns:18px minmax(0,1fr) 150px 102px 68px;align-items:center;gap:10px;padding:5px 0;font-size:12px;box-shadow:0 -1px 0 rgba(255,255,255,.06)}
+.dn,.cn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc{font-size:11px;color:rgba(255,255,255,.55);white-space:pre;font-variant-numeric:tabular-nums}
+.dfile .pill{justify-self:start;padding:3px 8px;font-size:10.5px}
+.chip em{white-space:pre}
+
+/* copy: setup */
+.pane{flex:1;min-width:0;padding:8px;display:flex;flex-direction:column;gap:2px}
+.phead{display:flex;align-items:center;gap:8px;padding:6px 6px 8px 10px;min-height:40px}
+.phead b{font-size:15px;font-weight:700}
+.phead span{font-size:11.5px;color:rgba(255,255,255,.55);white-space:pre}
+.crow{display:grid;grid-template-columns:28px minmax(0,1fr) 76px 22px;align-items:center;gap:10px;padding:7px 8px 7px 10px;border-radius:10px}
+.crow .fn{gap:3px}
+.csz{display:flex;flex-direction:column;gap:3px;text-align:right;font-variant-numeric:tabular-nums}.csz b{font-size:12.5px}.csz small{font-size:11px;font-weight:400;color:rgba(255,255,255,.45)}
+.ghostx{width:22px;height:22px;background:none;color:rgba(255,255,255,.35)}
+.ghostx .i{width:9px;height:9px}
+.drop{flex:1;min-height:76px;margin:8px 4px 4px;border-radius:12px;border:1.5px dashed rgba(255,255,255,.16);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:12px;font-weight:500;color:rgba(255,255,255,.45)}
+.drop .i{width:20px;height:20px;color:rgba(255,255,255,.35)}.drop small{font-size:11px;font-weight:400;color:rgba(255,255,255,.35);margin-top:-3px}
+.dests{display:flex;flex-direction:column;gap:6px;padding:0 4px}.dest{display:grid;grid-template-columns:32px minmax(0,1fr) 22px;align-items:center;gap:12px;padding:14px 8px 14px 12px;border-radius:12px;background:rgba(255,255,255,.045)}
+.dtx{display:flex;flex-direction:column;gap:6px;min-width:0}
+.dl1{display:flex;align-items:baseline;gap:8px}
+.dl1 b{font-size:12.5px}
+.dl1 small{font-size:11px;font-weight:400;color:rgba(255,255,255,.45)}
+.meter.two{display:flex;height:8px}
+.meter.two i{background:rgba(255,255,255,.28);border-radius:99px 0 0 99px;min-width:0}
+.meter.two i.add{background:linear-gradient(90deg,#8C5CFF,#40D9FF);border-radius:0 99px 99px 0}
+.dl2{display:flex;justify-content:space-between;font-size:10.5px;color:rgba(255,255,255,.55);font-variant-numeric:tabular-nums}
+.dl2 span:last-child{color:#40D9FF}
+.opts{display:grid;grid-template-columns:repeat(5,auto);justify-content:space-between;padding:12px 18px;align-items:start;flex:none}
+.opt{display:flex;flex-direction:column;gap:7px;align-items:flex-start}
+.opt small{font-size:11px;font-weight:500;color:rgba(255,255,255,.55);white-space:nowrap}
+.opt .quiet{padding:7px 10px 7px 12px;gap:8px}
+.sw{width:34px;height:20px;border-radius:99px;background:rgba(255,255,255,.14);padding:2px;display:flex;margin:4px 0}
+.sw i{width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.sw.on{background:#40D9FF;justify-content:flex-end}
+.go{display:flex;align-items:center;gap:18px;flex:none;padding:2px 0 2px 4px}
+.sum{flex:1;display:flex;flex-direction:column;gap:4px}
+.sum b{font-size:15px;font-weight:700;white-space:pre;font-variant-numeric:tabular-nums}
+.sum span{font-size:12px;color:rgba(255,255,255,.55)}
+
+/* copy: running */
+.run{display:flex;align-items:center;gap:28px;padding:22px 24px 22px 22px;flex:none}
+.bigring{position:relative;width:260px;height:260px;flex:none}
+.bigring svg{display:block}
+.pv{font-size:60px;font-weight:700;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.pv em{font-style:normal;font-size:28px;font-weight:600;letter-spacing:-.02em;color:rgba(255,255,255,.55);margin-left:2px}
+.ph{font-size:13px;font-weight:600;color:#40D9FF;margin-top:6px}
+.rside{flex:1;min-width:0;display:flex;flex-direction:column}
+.spd{display:flex;align-items:baseline;gap:8px}
+.spd b{font-size:56px;font-weight:700;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.spd>span{font-size:18px;font-weight:600;color:rgba(255,255,255,.55)}
+.key{display:flex;gap:14px;align-self:flex-start;font-size:11px;font-weight:500;color:rgba(255,255,255,.7);padding-top:4px;font-variant-numeric:tabular-nums}
+.key span{display:flex;align-items:center;gap:6px}
+.key i{width:8px;height:8px;border-radius:50%}
+.kc{background:linear-gradient(135deg,#8C5CFF,#40D9FF)}.kv{background:#59E699}
+.spark{display:block;margin:10px 0 16px;overflow:visible}
+.stats4{display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+.stats4.three{grid-template-columns:repeat(3,1fr)}
+.st{display:flex;flex-direction:column;gap:4px;padding-left:14px;box-shadow:-1px 0 0 rgba(255,255,255,.08)}
+.st:first-child{padding-left:0;box-shadow:none}
+.st small{font-size:11px;font-weight:500;color:rgba(255,255,255,.55);letter-spacing:0}
+.st b{font-size:17px;font-weight:700;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.st span{font-size:11px;color:rgba(255,255,255,.45);white-space:nowrap}
+.pace{display:flex;align-items:center;gap:8px;font-size:12px;color:#FFC74D;padding:0 4px;margin:-3px 0}
+.pace .i{width:13px;height:13px}
+.lanes{padding:6px 8px;display:flex;flex-direction:column;flex:none}
+.lane{display:grid;grid-template-columns:32px 150px minmax(0,1fr) 150px;align-items:center;gap:12px;padding:8px 10px 8px 8px}
+.lane+.lane{box-shadow:0 -1px 0 rgba(255,255,255,.06)}
+.ln2{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ln2 b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ln2 small{font-size:11px;font-weight:400;color:rgba(255,255,255,.45);white-space:pre;overflow:hidden;text-overflow:ellipsis}
+.lbars{display:flex;flex-direction:column;gap:5px}
+.meter.copy{height:6px}.meter.copy i{background:linear-gradient(90deg,#8C5CFF,#40D9FF)}
+.meter.ver i{background:#59E699}
+.lst{display:flex;flex-direction:column;gap:3px;text-align:right;font-variant-numeric:tabular-nums}
+.lst b{font-size:12px}.lst b.amber{color:#FFC74D}
+.lst small{font-size:11px;font-weight:500;color:#59E699}
+.files{padding:6px 8px 8px}
+.files .ctitle,.chkl .ctitle{display:flex;justify-content:space-between;align-items:baseline}
+.ctitle em{font-style:normal;font-weight:500;font-size:11px;color:rgba(255,255,255,.45);font-variant-numeric:tabular-nums;white-space:pre}
+.cfile{display:grid;grid-template-columns:18px minmax(0,1fr) 250px 68px 70px 14px;align-items:center;gap:10px;padding:5px 10px;border-radius:8px;font-size:12px;flex:none}
+.cfile.narrow{grid-template-columns:18px minmax(0,1fr) 68px 70px 14px}
+.cfile.now{background:rgba(255,255,255,.06);padding:7px 10px;margin-bottom:2px}
+.cfile.now .cn{font-weight:600}
+.cfile .meter{height:5px}
+.fp{font-size:11px;font-weight:400;color:rgba(255,255,255,.4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hash{font:500 11px/1.3 "JetBrains Mono",ui-monospace,monospace;color:rgba(255,255,255,.55);text-align:right}
+.hash.num{font:600 11.5px/1.3 Inter,system-ui,sans-serif;color:#40D9FF}
+.hash.amber{font:600 11px/1.3 Inter,system-ui,sans-serif;color:#FFC74D}
+.okc{width:13px;height:13px;color:#59E699}.warnc{width:13px;height:13px;color:#FFC74D}
+.cfile .spin{width:12px;height:12px}
+
+/* copy: done */
+.bigcheck{width:96px;height:96px;color:#59E699}
+.dt1{font-size:30px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+.dp{font-size:13px;line-height:1.45;color:rgba(255,255,255,.6);margin:8px 0 22px;max-width:480px}
+.btns{display:flex;gap:8px;margin-top:24px}
+.pane.res{width:372px;flex:none;padding:8px}
+.lane.res{grid-template-columns:32px minmax(0,1fr) auto;box-shadow:none;padding:11px 10px 11px 8px}
+
+/* check a copy */
+.chk{display:grid;grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr) auto auto;align-items:end;gap:16px;padding:12px 16px 14px;flex:none}
+.well{display:flex;flex-direction:column;gap:8px;min-width:0}
+.well>small{font-size:11px;font-weight:500;color:rgba(255,255,255,.55)}
+.wl{display:flex;align-items:center;gap:10px;min-width:0}
+.arr{color:rgba(255,255,255,.35);padding-bottom:9px}
+.well.mode{align-items:flex-start}
+.chk>.quiet{margin-bottom:1px}
+.counters{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;flex:none}
+.cnt{display:grid;grid-template-columns:auto 1fr;column-gap:10px;row-gap:4px;align-items:center;padding:14px 16px}
+.ci{grid-row:1/3;width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.07);display:grid;place-items:center}
+.ci .i{width:18px;height:18px}
+.cnt b{font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;align-self:end}
+.cnt span:last-child{font-size:11.5px;color:rgba(255,255,255,.6);align-self:start;white-space:nowrap}
+.chkl{padding:6px 8px 8px}
+.krow{display:grid;grid-template-columns:14px 18px minmax(0,1fr) 110px 190px 64px 24px;align-items:center;gap:10px;padding:4px 10px;border-radius:8px;font-size:12px;flex:none}
+.ks .i{width:13px;height:13px}
+.kd{font-size:11.5px;font-weight:500;white-space:nowrap}
+
+.win{position:relative}
+.rail{width:66px;flex:none;background:rgba(0,0,0,.30);border-right:1px solid rgba(255,255,255,.06);display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:46px;position:relative}
+.rail .lights{top:13px;left:13px}
+.rb{width:50px;height:46px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:rgba(255,255,255,.55)}
+.rb.on{background:linear-gradient(135deg,#8C5CFF,#40D9FF);color:#fff}
+.rg{position:relative;height:20px;display:grid;place-items:center}
+.rg .i{width:16px;height:16px}
+.rring{position:absolute;width:11px;height:11px;left:50%;top:50%;margin:-15px 0 0 4px}
+.rl{font-size:9.5px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+.irun{display:flex;align-items:center;gap:26px;padding:20px 22px 20px 20px;flex:none}
+.iring{position:relative;width:200px;height:200px;flex:none}
+.iring svg{display:block}
+.irun .pv{font-size:48px}.irun .pv em{font-size:22px}
+.irun .ph{font-size:12.5px;margin-top:4px}
+.irun .spd b{font-size:34px;letter-spacing:-.03em}
+.irun .spd>span{font-size:14px}
+.irun .spark{margin:10px 0 14px}
+.pace .i{width:14px;height:14px}
+
+.nowc{display:grid;grid-template-columns:32px 280px minmax(0,1fr) 70px 14px;align-items:center;gap:14px;padding:10px 16px 10px 12px;flex:none;background:rgba(255,255,255,.08)}
+.nowc .ln2 b{font-size:13px}
+.nact{display:flex;flex-direction:column;gap:7px;min-width:0}
+.nl{display:flex;justify-content:space-between;font-size:11.5px;font-weight:500;color:rgba(255,255,255,.7);font-variant-numeric:tabular-nums}
+.nl em{font-style:normal;font-weight:600;color:#40D9FF}
+.nowc .meter{height:5px}
+.nsz{font-size:12.5px}
+.nowc .spin{width:12px;height:12px}
+
+.ilist{flex:1;min-height:0;overflow:hidden;padding:6px 8px 8px;display:flex;flex-direction:column;gap:1px;-webkit-mask-image:linear-gradient(#000 calc(100% - 48px),transparent calc(100% - 4px));mask-image:linear-gradient(#000 calc(100% - 48px),transparent calc(100% - 4px))}
+.ilist.res{-webkit-mask-image:none;mask-image:none;flex:none}
+.bcard{flex:1;min-height:0;padding:4px 8px 6px;display:flex;flex-direction:column}
+.lnote{font-style:normal;font-size:11px;font-weight:500;color:rgba(255,255,255,.45);padding-right:6px}
+.bsrc{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:12px;padding:5px 16px 5px 10px}
+.bsrc+.bsrc{box-shadow:0 -1px 0 rgba(255,255,255,.06)}
+.bn{font-size:11.5px;font-weight:500;color:rgba(255,255,255,.6);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bn.g{color:#59E699}
+.ltitle{display:flex;align-items:center;gap:10px;padding:4px 4px 8px 10px;font-size:13px;font-weight:700}
+.ltitle .seg span{padding:6px 12px;font-size:11.5px}
+.ltitle .seg em{font-style:normal;font-weight:500;color:rgba(255,255,255,.5);margin-left:2px;font-variant-numeric:tabular-nums}
+.ltitle .seg span.on em{color:rgba(255,255,255,.8)}
+.irow{display:grid;grid-template-columns:14px 186px minmax(0,1fr) 96px 58px 330px;align-items:center;gap:12px;padding:6px 10px;border-radius:8px;font-size:12px;flex:none}
+.irow .cn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.irow .ks .i,.cand .ks .i{width:14px;height:14px}
+.fmt{font-size:11px;font-weight:500;color:rgba(255,255,255,.55);white-space:nowrap}
+.vd{font-size:11.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.irow .rs{font-size:12px}
+
+.isum{display:grid;grid-template-columns:repeat(4,1fr);flex:none;padding:14px 0}
+.icnt{display:grid;grid-template-columns:36px 1fr;column-gap:12px;row-gap:3px;align-items:center;padding:0 18px;box-shadow:-1px 0 0 rgba(255,255,255,.08)}
+.icnt:first-child{box-shadow:none}
+.icnt .ci{grid-row:1/3}
+.cl1{display:flex;align-items:baseline;gap:8px;align-self:end}
+.cl1 b{font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
+.cl1 span{font-size:13px;font-weight:600}
+.icnt small{font-size:11px;font-weight:400;color:rgba(255,255,255,.5);letter-spacing:0;align-self:start;white-space:nowrap}
+
+.xrow{border-radius:12px;background:rgba(255,255,255,.05);margin-bottom:4px;flex:none}
+.xrow .irow.open .cn{font-weight:600}
+.xbody{padding:0 16px 14px 36px;display:flex;flex-direction:column}
+.xs{font-size:12.5px;line-height:1.4;color:rgba(255,255,255,.85)}
+.fstrip{margin:10px 0 12px;max-width:520px}
+.fbar{position:relative;height:6px;border-radius:99px;background:rgba(255,255,255,.08)}
+.fbar i{position:absolute;top:0;height:100%}
+.fbar .okp{background:rgba(89,230,153,.55);border-radius:99px}
+.fbar .okp:first-child{left:0}
+.fbar .badp{background:#FF6666;top:-3px;height:12px;border-radius:2px;box-shadow:0 0 0 2px #1e1e26}
+.fl{position:relative;display:flex;justify-content:space-between;margin-top:7px;font-size:10.5px;font-weight:500;color:rgba(255,255,255,.45);font-variant-numeric:tabular-nums}
+.fl .fm{position:absolute;transform:translateX(-50%);color:#FF6666;font-weight:600}
+.xh{font-size:11.5px;font-weight:600;color:rgba(255,255,255,.75);margin-bottom:6px}
+.xh em{font-style:normal;font-weight:400;color:rgba(255,255,255,.45);margin-left:6px}
+.cand{display:grid;grid-template-columns:14px minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;background:rgba(0,0,0,.18);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+.cand+.cand{margin-top:6px}
+.cand.good{background:rgba(89,230,153,.07);box-shadow:inset 0 0 0 1px rgba(89,230,153,.20)}
+.cand:not(.good){grid-template-columns:14px minmax(0,1fr) auto}
+.cmain{display:flex;flex-direction:column;gap:6px;min-width:0}
+.cmain .loc small{font-size:11.5px;color:rgba(255,255,255,.7)}
+.cand .cv{font-size:11.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xn{font-size:11px;line-height:1.45;color:rgba(255,255,255,.5);margin-top:10px}
+</style></head><body>
+<section class="win" data-s="running"><nav class="rail"><div class="lights"><b></b><b></b><b></b></div><div class="rb"><span class="rg"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M224,64H32A16,16,0,0,0,16,80v96a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V80A16,16,0,0,0,224,64Zm-36,76a12,12,0,1,1,12-12A12,12,0,0,1,188,140Z"/></svg></span><span class="rl">Drives</span></div><div class="rb"><span class="rg"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32Zm-8,128H176V88a8,8,0,0,0-8-8H96V48H208Z"/></svg></span><span class="rl">Dupes</span></div><div class="rb"><span class="rg"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM90.34,114.34a8,8,0,0,1,11.32,0L120,132.69V72a8,8,0,0,1,16,0v60.69l18.34-18.35a8,8,0,0,1,11.32,11.32l-32,32a8,8,0,0,1-11.32,0l-32-32A8,8,0,0,1,90.34,114.34ZM208,208H48V168H76.69L96,187.32A15.89,15.89,0,0,0,107.31,192h41.38A15.86,15.86,0,0,0,160,187.31L179.31,168H208v40Z"/></svg></span><span class="rl">Copy</span></div><div class="rb on"><span class="rg"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M208,40H48A16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.93,102.19,23.06,18.86,46,25.26,47,25.53a8,8,0,0,0,4.2,0c1-.27,23.91-6.67,47-25.53C198.48,196.67,224,164.72,224,112V56A16,16,0,0,0,208,40Zm-34.32,69.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg><svg class="rring" viewBox="0 0 11 11"><circle cx="5.5" cy="5.5" r="4.5" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="2"/><circle cx="5.5" cy="5.5" r="4.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-dasharray="10.74 28.27" transform="rotate(-90 5.5 5.5)"/></svg></span><span class="rl">38%</span></div></nav><main class="main"><div class="head"><div class="ht"><div class="h1">Integrity</div><div class="hs">Checking 20261103 Brace Homes  ·  1,284 files  ·  every frame parsed</div></div><div class="hr"><button class="quiet"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M216,48V208a16,16,0,0,1-16,16H160a16,16,0,0,1-16-16V48a16,16,0,0,1,16-16h40A16,16,0,0,1,216,48ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Z"/></svg>Pause</button><button class="quiet red"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M216,56V200a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V56A16,16,0,0,1,56,40H200A16,16,0,0,1,216,56Z"/></svg>Stop</button></div></div><div class="card irun"><div class="iring"><svg width="200" height="200" viewBox="0 0 200 200"><defs><linearGradient id="irg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8C5CFF"/><stop offset="1" stop-color="#40D9FF"/></linearGradient></defs><circle cx="100" cy="100" r="88" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="14"/><circle cx="100" cy="100" r="72" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="5"/><circle cx="100" cy="100" r="88" fill="none" stroke="url(#irg)" stroke-width="14" stroke-linecap="round" stroke-dasharray="210.1 552.9" transform="rotate(-90 100 100)"/><circle cx="100" cy="100" r="72" fill="none" stroke="#59E699" stroke-width="5" stroke-linecap="round" stroke-dasharray="145.2 452.4" transform="rotate(-90 100 100)"/></svg><div class="center"><div class="pv">38<em>%</em></div><div class="ph">Checking</div></div></div><div class="rside"><div class="spd"><b>96.4</b><span>MB/s</span><span class="grow"></span><div class="key"><span><i class="kc"></i>Read 38%</span><span><i class="kv"></i>Files 412 of 1,284</span></div></div><svg class="spark" width="813" height="84" viewBox="0 0 813 84"><defs><linearGradient id="spl" x1="0" x2="1" y1="0" y2="0"><stop stop-color="#8C5CFF"/><stop offset="1" stop-color="#40D9FF"/></linearGradient><linearGradient id="spf" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#40D9FF" stop-opacity=".30"/><stop offset="1" stop-color="#8C5CFF" stop-opacity="0"/></linearGradient></defs><line x1="0" x2="813" y1="50.0" y2="50.0" stroke="rgba(255,255,255,.06)"/><line x1="0" x2="813" y1="22.0" y2="22.0" stroke="rgba(255,255,255,.06)"/><line x1="0" x2="813" y1="83.5" y2="83.5" stroke="rgba(255,255,255,.10)"/><path d="M7.0 76.8C9.8 72.2 18.3 56.2 24.0 49.0C29.7 41.8 35.3 37.1 41.0 33.5C46.7 29.8 52.3 28.5 58.0 27.2C63.7 26.0 69.3 27.1 75.0 26.1C80.7 25.1 86.3 22.1 92.0 21.2C97.7 20.3 103.3 21.5 109.0 20.7C114.7 19.9 120.3 16.5 126.0 16.2C131.7 15.8 137.3 18.1 143.0 18.7C148.7 19.2 154.3 19.2 160.0 19.5C165.7 19.8 171.3 20.1 177.0 20.3C182.7 20.5 188.3 20.9 194.0 20.7C199.7 20.6 205.3 17.2 211.0 19.4C216.7 21.6 222.3 29.6 228.0 34.0C233.7 38.4 239.3 44.7 245.0 45.8C250.7 46.8 256.3 43.7 262.0 40.3C267.7 36.8 273.3 28.5 279.0 24.9C284.7 21.4 290.3 20.2 296.0 19.0C301.7 17.9 307.3 18.5 313.0 17.9C318.7 17.4 324.3 15.3 330.0 15.6C335.7 16.0 341.3 19.5 347.0 20.1C352.7 20.6 358.3 18.9 364.0 19.1C369.7 19.3 375.3 21.3 381.0 21.1C386.7 20.9 392.3 18.7 398.0 17.9C403.7 17.2 409.3 16.5 415.0 16.5C420.7 16.6 426.3 17.8 432.0 18.1C437.7 18.3 443.3 17.2 449.0 18.1C454.7 19.0 460.3 21.8 466.0 23.5C471.7 25.2 477.3 25.8 483.0 28.5C488.7 31.2 494.3 39.5 500.0 39.7C505.7 40.0 511.3 33.3 517.0 30.1C522.7 26.9 528.3 22.1 534.0 20.5C539.7 18.9 545.3 20.9 551.0 20.8C556.7 20.6 562.3 19.4 568.0 19.4C573.7 19.4 579.3 21.2 585.0 20.6C590.7 20.0 596.3 16.4 602.0 15.9C607.7 15.4 613.3 17.5 619.0 17.8C624.7 18.1 630.3 17.5 636.0 17.9C641.7 18.3 647.3 19.7 653.0 20.4C658.7 21.1 664.3 22.1 670.0 22.2C675.7 22.2 681.3 20.2 687.0 20.5C692.7 20.8 698.3 23.5 704.0 24.0C709.7 24.5 715.3 22.9 721.0 23.4C726.7 24.0 732.3 27.0 738.0 27.2C743.7 27.4 749.3 25.5 755.0 24.6C760.7 23.7 766.3 22.3 772.0 22.1C777.7 21.8 783.3 22.7 789.0 23.0C794.7 23.4 803.2 23.9 806.0 24.0L806.0 84L7.0 84Z" fill="url(#spf)"/><path d="M7.0 76.8C9.8 72.2 18.3 56.2 24.0 49.0C29.7 41.8 35.3 37.1 41.0 33.5C46.7 29.8 52.3 28.5 58.0 27.2C63.7 26.0 69.3 27.1 75.0 26.1C80.7 25.1 86.3 22.1 92.0 21.2C97.7 20.3 103.3 21.5 109.0 20.7C114.7 19.9 120.3 16.5 126.0 16.2C131.7 15.8 137.3 18.1 143.0 18.7C148.7 19.2 154.3 19.2 160.0 19.5C165.7 19.8 171.3 20.1 177.0 20.3C182.7 20.5 188.3 20.9 194.0 20.7C199.7 20.6 205.3 17.2 211.0 19.4C216.7 21.6 222.3 29.6 228.0 34.0C233.7 38.4 239.3 44.7 245.0 45.8C250.7 46.8 256.3 43.7 262.0 40.3C267.7 36.8 273.3 28.5 279.0 24.9C284.7 21.4 290.3 20.2 296.0 19.0C301.7 17.9 307.3 18.5 313.0 17.9C318.7 17.4 324.3 15.3 330.0 15.6C335.7 16.0 341.3 19.5 347.0 20.1C352.7 20.6 358.3 18.9 364.0 19.1C369.7 19.3 375.3 21.3 381.0 21.1C386.7 20.9 392.3 18.7 398.0 17.9C403.7 17.2 409.3 16.5 415.0 16.5C420.7 16.6 426.3 17.8 432.0 18.1C437.7 18.3 443.3 17.2 449.0 18.1C454.7 19.0 460.3 21.8 466.0 23.5C471.7 25.2 477.3 25.8 483.0 28.5C488.7 31.2 494.3 39.5 500.0 39.7C505.7 40.0 511.3 33.3 517.0 30.1C522.7 26.9 528.3 22.1 534.0 20.5C539.7 18.9 545.3 20.9 551.0 20.8C556.7 20.6 562.3 19.4 568.0 19.4C573.7 19.4 579.3 21.2 585.0 20.6C590.7 20.0 596.3 16.4 602.0 15.9C607.7 15.4 613.3 17.5 619.0 17.8C624.7 18.1 630.3 17.5 636.0 17.9C641.7 18.3 647.3 19.7 653.0 20.4C658.7 21.1 664.3 22.1 670.0 22.2C675.7 22.2 681.3 20.2 687.0 20.5C692.7 20.8 698.3 23.5 704.0 24.0C709.7 24.5 715.3 22.9 721.0 23.4C726.7 24.0 732.3 27.0 738.0 27.2C743.7 27.4 749.3 25.5 755.0 24.6C760.7 23.7 766.3 22.3 772.0 22.1C777.7 21.8 783.3 22.7 789.0 23.0C794.7 23.4 803.2 23.9 806.0 24.0" fill="none" stroke="url(#spl)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="806.0" cy="24.0" r="8" fill="rgba(64,217,255,.22)"/><circle cx="806.0" cy="24.0" r="4" fill="#40D9FF" stroke="#12121a" stroke-width="1.5"/></svg><div class="stats4"><div class="st"><small>Checked</small><b>412</b><span>of 1,284 files</span></div><div class="st"><small>Read</small><b>318 GB</b><span>of 836 GB</span></div><div class="st"><small>Time left</small><b>about 1 hr 30 min</b><span>at this speed</span></div><div class="st"><small>Elapsed</small><b>52:10</b><span>started 1:04 PM</span></div></div></div></div><div class="pace"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M240,120a8,8,0,0,1-8,8H200v32h8a16,16,0,0,1,16,16v32a16,16,0,0,1-16,16H176a16,16,0,0,1-16-16V176a16,16,0,0,1,16-16h8V128H72v32h8a16,16,0,0,1,16,16v32a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V176a16,16,0,0,1,16-16h8V128H24a8,8,0,0,1,0-16h96V88h-8A16,16,0,0,1,96,72V40a16,16,0,0,1,16-16h32a16,16,0,0,1,16,16V72a16,16,0,0,1-16,16h-8v24h96A8,8,0,0,1,240,120Z"/></svg><span>Limit right now: the network. 02_CLIENTS is answering at 41 MB/s; a 1 Gb/s link usually manages about 100. The server may be busy, or the Mac may be on Wi-Fi.</span></div><div class="card nowc"><div class="vic" style="color:#8C5CFF"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM184,56h32V72H184ZM72,200H40V184H72ZM72,72H40V56H72Zm48,128H88V184h32Zm0-128H88V56h32Zm48,128H136V184h32Zm0-128H136V56h32Zm48,128H184V184h32v16Z"/></svg></div><div class="ln2"><b>A007_C012_1103XY.mov</b><small>ProRes 422 HQ  ·  3840×2160</small></div><div class="nact"><div class="nl"><span>Parsing frames 1,820 of 4,312</span><em>42%</em></div><div class="meter work"><i style="width:42%"></i></div></div><span class="rs nsz">38.2 GB</span><span class="spin"></span></div><div class="card ilist"><div class="ltitle"><span>Found so far</span><span class="grow"></span><div class="seg"><span class="">Problems <em>3</em></span><span class="on">All <em>412</em></span></div></div><div class="irow "><span class="ks" style="color:#FF6666"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm37.66,130.34a8,8,0,0,1-11.32,11.32L128,139.31l-26.34,26.35a8,8,0,0,1-11.32-11.32L116.69,128,90.34,101.66a8,8,0,0,1,11.32-11.32L128,116.69l26.34-26.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg></span><span class="cn">A003_C004_1103QH.mov</span><small class="fp">…/20261103 Brace Homes/A-Cam/Card 02</small><span class="fmt">ProRes 422 HQ</span><span class="rs">18.7 GB</span><span class="vd" style="color:#FF6666">Frames 2,114–2,160 are zeros (1.4 GB in). Plays until 1:28.</span></div><div class="irow "><span class="ks" style="color:#FF6666"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm37.66,130.34a8,8,0,0,1-11.32,11.32L128,139.31l-26.34,26.35a8,8,0,0,1-11.32-11.32L116.69,128,90.34,101.66a8,8,0,0,1,11.32-11.32L128,116.69l26.34-26.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg></span><span class="cn">B001_C002_1103.mov</span><small class="fp">…/20261103 Brace Homes/B-Cam/Card 01</small><span class="fmt">ProRes 422 HQ</span><span class="rs">9.62 GB</span><span class="vd" style="color:#FF6666">Cut off: 212 frames point past the end of the file</span></div><div class="irow "><span class="ks" style="color:#FFC74D"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM120,104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm8,88a12,12,0,1,1,12-12A12,12,0,0,1,128,192Z"/></svg></span><span class="cn">Interview_cam2.mxf</span><small class="fp">…/20261103 Brace Homes/Interview/Cam 2</small><span class="fmt">XAVC Intra</span><span class="rs">41.3 GB</span><span class="vd" style="color:#FFC74D">No footer: recording may have stopped early</span></div><div class="irow "><span class="ks" style="color:#59E699"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg></span><span class="cn">A003_C003_1103QH.mov</span><small class="fp">…/20261103 Brace Homes/A-Cam/Card 02</small><span class="fmt">ProRes 422 HQ</span><span class="rs">22.4 GB</span><span class="vd" style="color:rgba(255,255,255,.6)">Every frame parsed</span></div><div class="irow "><span class="ks" style="color:#59E699"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M225.86,102.82c-3.77-3.94-7.67-8-9.14-11.57-1.36-3.27-1.44-8.69-1.52-13.94-.15-9.76-.31-20.82-8-28.51s-18.75-7.85-28.51-8c-5.25-.08-10.67-.16-13.94-1.52-3.56-1.47-7.63-5.37-11.57-9.14C146.28,23.51,138.44,16,128,16s-18.27,7.51-25.18,14.14c-3.94,3.77-8,7.67-11.57,9.14C88,40.64,82.56,40.72,77.31,40.8c-9.76.15-20.82.31-28.51,8S41,67.55,40.8,77.31c-.08,5.25-.16,10.67-1.52,13.94-1.47,3.56-5.37,7.63-9.14,11.57C23.51,109.72,16,117.56,16,128s7.51,18.27,14.14,25.18c3.77,3.94,7.67,8,9.14,11.57,1.36,3.27,1.44,8.69,1.52,13.94.15,9.76.31,20.82,8,28.51s18.75,7.85,28.51,8c5.25.08,10.67.16,13.94,1.52,3.56,1.47,7.63,5.37,11.57,9.14C109.72,232.49,117.56,240,128,240s18.27-7.51,25.18-14.14c3.94-3.77,8-7.67,11.57-9.14,3.27-1.36,8.69-1.44,13.94-1.52,9.76-.15,20.82-.31,28.51-8s7.85-18.75,8-28.51c.08-5.25.16-10.67,1.52-13.94,1.47-3.56,5.37-7.63,9.14-11.57C232.49,146.28,240,138.44,240,128S232.49,109.73,225.86,102.82Zm-52.2,6.84-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg></span><span class="cn">A002_C011_1103KL.mov</span><small class="fp">…/20261103 Brace Homes/A-Cam/Card 01</small><span class="fmt">ProRes 422 HQ</span><span class="rs">16.1 GB</span><span class="vd" style="color:rgba(255,255,255,.6)">Matches checksum list (Silverstack, 3 Nov)</span></div><div class="irow "><span class="ks" style="color:#59E699"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg></span><span class="cn">A002_C010_1103KL.mov</span><small class="fp">…/20261103 Brace Homes/A-Cam/Card 01</small><span class="fmt">ProRes 422 HQ</span><span class="rs">11.9 GB</span><span class="vd" style="color:rgba(255,255,255,.6)">Every frame parsed</span></div><div class="irow "><span class="ks" style="color:#59E699"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M225.86,102.82c-3.77-3.94-7.67-8-9.14-11.57-1.36-3.27-1.44-8.69-1.52-13.94-.15-9.76-.31-20.82-8-28.51s-18.75-7.85-28.51-8c-5.25-.08-10.67-.16-13.94-1.52-3.56-1.47-7.63-5.37-11.57-9.14C146.28,23.51,138.44,16,128,16s-18.27,7.51-25.18,14.14c-3.94,3.77-8,7.67-11.57,9.14C88,40.64,82.56,40.72,77.31,40.8c-9.76.15-20.82.31-28.51,8S41,67.55,40.8,77.31c-.08,5.25-.16,10.67-1.52,13.94-1.47,3.56-5.37,7.63-9.14,11.57C23.51,109.72,16,117.56,16,128s7.51,18.27,14.14,25.18c3.77,3.94,7.67,8,9.14,11.57,1.36,3.27,1.44,8.69,1.52,13.94.15,9.76.31,20.82,8,28.51s18.75,7.85,28.51,8c5.25.08,10.67.16,13.94,1.52,3.56,1.47,7.63,5.37,11.57,9.14C109.72,232.49,117.56,240,128,240s18.27-7.51,25.18-14.14c3.94-3.77,8-7.67,11.57-9.14,3.27-1.36,8.69-1.44,13.94-1.52,9.76-.15,20.82-.31,28.51-8s7.85-18.75,8-28.51c.08-5.25.16-10.67,1.52-13.94,1.47-3.56,5.37-7.63,9.14-11.57C232.49,146.28,240,138.44,240,128S232.49,109.73,225.86,102.82Zm-52.2,6.84-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg></span><span class="cn">A002_C009_1103KL.mov</span><small class="fp">…/20261103 Brace Homes/A-Cam/Card 01</small><span class="fmt">ProRes 422 HQ</span><span class="rs">27.5 GB</span><span class="vd" style="color:rgba(255,255,255,.6)">Matches checksum list (Silverstack, 3 Nov)</span></div><div class="irow "><span class="ks" style="color:#59E699"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg></span><span class="cn">Interview_cam1.mxf</span><small class="fp">…/20261103 Brace Homes/Interview/Cam 1</small><span class="fmt">XAVC Intra</span><span class="rs">38.8 GB</span><span class="vd" style="color:rgba(255,255,255,.6)">Every frame parsed</span></div><div class="irow "><span class="ks" style="color:#59E699"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg></span><span class="cn">Room_tone_02.wav</span><small class="fp">…/20261103 Brace Homes/Audio/Zoom F6</small><span class="fmt">WAV</span><span class="rs">212 MB</span><span class="vd" style="color:rgba(255,255,255,.6)">Every frame parsed</span></div></div></main></section><section class="win" data-s="results"><nav class="rail"><div class="lights"><b></b><b></b><b></b></div><div class="rb"><span class="rg"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M224,64H32A16,16,0,0,0,16,80v96a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V80A16,16,0,0,0,224,64Zm-36,76a12,12,0,1,1,12-12A12,12,0,0,1,188,140Z"/></svg></span><span class="rl">Drives</span></div><div class="rb"><span class="rg"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32Zm-8,128H176V88a8,8,0,0,0-8-8H96V48H208Z"/></svg></span><span class="rl">Dupes</span></div><div class="rb"><span class="rg"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM90.34,114.34a8,8,0,0,1,11.32,0L120,132.69V72a8,8,0,0,1,16,0v60.69l18.34-18.35a8,8,0,0,1,11.32,11.32l-32,32a8,8,0,0,1-11.32,0l-32-32A8,8,0,0,1,90.34,114.34ZM208,208H48V168H76.69L96,187.32A15.89,15.89,0,0,0,107.31,192h41.38A15.86,15.86,0,0,0,160,187.31L179.31,168H208v40Z"/></svg></span><span class="rl">Copy</span></div><div class="rb on"><span class="rg"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M208,40H48A16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.93,102.19,23.06,18.86,46,25.26,47,25.53a8,8,0,0,0,4.2,0c1-.27,23.91-6.67,47-25.53C198.48,196.67,224,164.72,224,112V56A16,16,0,0,0,208,40Zm-34.32,69.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg></span><span class="rl">Integrity</span></div></nav><main class="main"><div class="head"><div class="ht"><div class="h1">Integrity</div><div class="hs">Finished  ·  1,284 files in 2 hr 21 min  ·  3 need attention</div></div><div class="hr"><button class="quiet"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M216,112v96a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V112A16,16,0,0,1,56,96h64v48a8,8,0,0,0,16,0V96h64A16,16,0,0,1,216,112ZM136,43.31l26.34,26.35a8,8,0,0,0,11.32-11.32l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,93.66,69.66L120,43.31V96h16Z"/></svg>Export Report</button><button class="quiet"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M216,72H131.31L104,44.69A15.88,15.88,0,0,0,92.69,40H40A16,16,0,0,0,24,56V200.62A15.41,15.41,0,0,0,39.39,216h177.5A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72ZM40,56H92.69l16,16H40Zm112,96H136v16a8,8,0,0,1-16,0V152H104a8,8,0,0,1,0-16h16V120a8,8,0,0,1,16,0v16h16a8,8,0,0,1,0,16Z"/></svg>Add Backup Folder…</button><button class="glow sm"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1-5.66-13.66l17-17-10.55-9.65-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,1,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60l10.93,10L226.34,50.3A8,8,0,0,1,240,56Z"/></svg>Check Again</button></div></div><div class="card isum"><div class="icnt"><span class="ci" style="color:#59E699"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg></span><div class="cl1"><b>1,198</b><span style="color:#59E699">Good</span></div><small>Every frame parsed or matched</small></div><div class="icnt"><span class="ci" style="color:rgba(255,255,255,.75)"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M247.31,124.76c-.35-.79-8.82-19.58-27.65-38.41C194.57,61.26,162.88,48,128,48S61.43,61.26,36.34,86.35C17.51,105.18,9,124,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208s66.57-13.26,91.66-38.34c18.83-18.83,27.3-37.61,27.65-38.4A8,8,0,0,0,247.31,124.76ZM128,168a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z"/></svg></span><div class="cl1"><b>83</b><span style="color:rgba(255,255,255,.75)">Read only</span></div><small>No format check for this type</small></div><div class="icnt"><span class="ci" style="color:#FFC74D"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM120,104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm8,88a12,12,0,1,1,12-12A12,12,0,0,1,128,192Z"/></svg></span><div class="cl1"><b>1</b><span style="color:#FFC74D">Suspect</span></div><small>Plays, but may be cut short</small></div><div class="icnt"><span class="ci" style="color:#FF6666"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm37.66,130.34a8,8,0,0,1-11.32,11.32L128,139.31l-26.34,26.35a8,8,0,0,1-11.32-11.32L116.69,128,90.34,101.66a8,8,0,0,1,11.32-11.32L128,116.69l26.34-26.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg></span><div class="cl1"><b>2</b><span style="color:#FF6666">Damaged</span></div><small>Needs a clean copy</small></div></div><div class="card ilist res"><div class="ltitle"><span>Files</span><span class="grow"></span><div class="seg"><span class="on">Problems <em>3</em></span><span class="">All <em>1,284</em></span></div></div><div class="xrow"><div class="irow open"><span class="ks" style="color:#FF6666"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm37.66,130.34a8,8,0,0,1-11.32,11.32L128,139.31l-26.34,26.35a8,8,0,0,1-11.32-11.32L116.69,128,90.34,101.66a8,8,0,0,1,11.32-11.32L128,116.69l26.34-26.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg></span><span class="cn">A003_C004_1103QH.mov</span><small class="fp">…/20261103 Brace Homes/A-Cam/Card 02</small><span class="fmt">ProRes 422 HQ</span><span class="rs">18.7 GB</span><span class="vd" style="color:#FF6666">47 frames are zeros</span></div><div class="xbody"><div class="xs">Frames 2,114–2,160 are zeros, starting 1.4 GB into the file. It plays until 1:28, then stops.</div><div class="fstrip"><div class="fbar"><i class="okp" style="width:49.03%"></i><i class="badp" style="left:49.03%;width:1.07%"></i><i class="okp" style="left:50.09%;width:49.91%"></i></div><div class="fl"><span>0:00</span><span class="fm" style="left:49.03%">1:28</span><span>2:59  ·  4,312 frames</span></div></div><div class="xh">Other copies <em>found on 2 drives</em></div><div class="cand good"><span class="ks" style="color:#59E699"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></svg></span><div class="cmain"><span class="loc"><span class="badge"><i style="color:#FFC74D"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M208,40H48A16,16,0,0,0,32,56v48a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V56A16,16,0,0,0,208,40ZM180,92a12,12,0,1,1,12-12A12,12,0,0,1,180,92Z"/><path d="M208,136H48a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V152A16,16,0,0,0,208,136Zm-28,52a12,12,0,1,1,12-12A12,12,0,0,1,180,188Z"/></svg></i>Cold Storage</span><small>/2026/Brace Homes/A003_C004_1103QH.mov</small></span><span class="cv" style="color:#59E699">Clean: every frame parsed  ·  differs from the damaged file in 1 place (48 MB)</span></div><button class="quiet"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M168,112a56,56,0,1,1-56-56A56,56,0,0,1,168,112Zm61.66,117.66a8,8,0,0,1-11.32,0l-50.06-50.07a88,88,0,1,1,11.32-11.31l50.06,50.06A8,8,0,0,1,229.66,229.66ZM112,184a72,72,0,1,0-72-72A72.08,72.08,0,0,0,112,184Z"/></svg>Show in Finder</button><button class="glow sm"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM90.34,114.34a8,8,0,0,1,11.32,0L120,132.69V72a8,8,0,0,1,16,0v60.69l18.34-18.35a8,8,0,0,1,11.32,11.32l-32,32a8,8,0,0,1-11.32,0l-32-32A8,8,0,0,1,90.34,114.34ZM208,208H48V168H76.69L96,187.32A15.89,15.89,0,0,0,107.31,192h41.38A15.86,15.86,0,0,0,160,187.31L179.31,168H208v40Z"/></svg>Restore</button></div><div class="cand"><span class="ks" style="color:#FF6666"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm37.66,130.34a8,8,0,0,1-11.32,11.32L128,139.31l-26.34,26.35a8,8,0,0,1-11.32-11.32L116.69,128,90.34,101.66a8,8,0,0,1,11.32-11.32L128,116.69l26.34-26.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg></span><div class="cmain"><span class="loc"><span class="badge"><i style="color:#B380FF"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M252,128a4,4,0,0,1-1.78,3.33l-48,32A4,4,0,0,1,196,160V136H72v48h36v-8a12,12,0,0,1,12-12h32a12,12,0,0,1,12,12v32a12,12,0,0,1-12,12H120a12,12,0,0,1-12-12v-8H72a16,16,0,0,1-16-16V136H8a8,8,0,0,1,0-16H56V72A16,16,0,0,1,72,56h37.17a28,28,0,1,1,0,16H72v48H196V96a4,4,0,0,1,6.22-3.33l48,32A4,4,0,0,1,252,128Z"/></svg></i>LaCie 5TB Shuttle</span><small>/Brace Homes/…/A003_C004_1103QH.mov</small></span><span class="cv" style="color:#FF6666">Same damage: frames 2,114–2,160 are zeros here too</span></div><button class="quiet"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M168,112a56,56,0,1,1-56-56A56,56,0,0,1,168,112Zm61.66,117.66a8,8,0,0,1-11.32,0l-50.06-50.07a88,88,0,1,1,11.32-11.31l50.06,50.06A8,8,0,0,1,229.66,229.66ZM112,184a72,72,0,1,0-72-72A72.08,72.08,0,0,0,112,184Z"/></svg>Show in Finder</button></div><div class="xn">Restore puts the clean copy at the original path and keeps the damaged file as “A003_C004_1103QH (damaged).mov”. Resolve keeps its links.</div></div></div><div class="irow "><span class="ks" style="color:#FF6666"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm37.66,130.34a8,8,0,0,1-11.32,11.32L128,139.31l-26.34,26.35a8,8,0,0,1-11.32-11.32L116.69,128,90.34,101.66a8,8,0,0,1,11.32-11.32L128,116.69l26.34-26.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></svg></span><span class="cn">B001_C002_1103.mov</span><small class="fp">…/20261103 Brace Homes/B-Cam/Card 01</small><span class="fmt">ProRes 422 HQ</span><span class="rs">9.62 GB</span><span class="vd" style="color:#FF6666">Cut off: 212 frames point past the end of the file</span></div><div class="irow "><span class="ks" style="color:#FFC74D"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM120,104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm8,88a12,12,0,1,1,12-12A12,12,0,0,1,128,192Z"/></svg></span><span class="cn">Interview_cam2.mxf</span><small class="fp">…/20261103 Brace Homes/Interview/Cam 2</small><span class="fmt">XAVC Intra</span><span class="rs">41.3 GB</span><span class="vd" style="color:#FFC74D">No footer: recording may have stopped early</span></div></div><div class="card bcard"><div class="ltitle"><span>Where other copies are looked for</span><span class="grow"></span><em class="lnote">Matched by name, size and date</em></div><div class="bsrc"><div class="vic" style="color:#FFC74D"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M208,40H48A16,16,0,0,0,32,56v48a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V56A16,16,0,0,0,208,40ZM180,92a12,12,0,1,1,12-12A12,12,0,0,1,180,92Z"/><path d="M208,136H48a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V152A16,16,0,0,0,208,136Zm-28,52a12,12,0,1,1,12-12A12,12,0,0,1,180,188Z"/></svg></div><div class="ln2"><b>Cold Storage</b><small>/2026/Brace Homes</small></div><span class="bn g">1,284 of 1,284 files have a copy</span></div><div class="bsrc"><div class="vic" style="color:#B380FF"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M252,128a4,4,0,0,1-1.78,3.33l-48,32A4,4,0,0,1,196,160V136H72v48h36v-8a12,12,0,0,1,12-12h32a12,12,0,0,1,12,12v32a12,12,0,0,1-12,12H120a12,12,0,0,1-12-12v-8H72a16,16,0,0,1-16-16V136H8a8,8,0,0,1,0-16H56V72A16,16,0,0,1,72,56h37.17a28,28,0,1,1,0,16H72v48H196V96a4,4,0,0,1,6.22-3.33l48,32A4,4,0,0,1,252,128Z"/></svg></div><div class="ln2"><b>LaCie 5TB Shuttle</b><small>/Brace Homes</small></div><span class="bn ">612 of 1,284 files have a copy</span></div><div class="bsrc"><div class="vic" style="color:rgba(255,255,255,.7)"><svg class="i " viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34ZM160,176H96a8,8,0,0,1,0-16h64a8,8,0,0,1,0,16Zm0-32H96a8,8,0,0,1,0-16h64a8,8,0,0,1,0,16Zm-8-56V44l44,44Z"/></svg></div><div class="ln2"><b>Brace Homes 3 Nov.mhl</b><small>Silverstack checksum list  ·  02_CLIENTS</small></div><span class="bn ">Checked 512 files against it</span></div></div></main></section>
+<script>const s=new URLSearchParams(location.search).get("s");if(s){document.body.classList.add("one");document.querySelectorAll(".win").forEach(w=>w.hidden=w.dataset.s!==s)}</script>
+</body></html>

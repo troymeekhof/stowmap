@@ -171,6 +171,9 @@ enum SelfTest {
         if let c = Hardware.expected(forPath: base) { print("INFO  this disk looks like \(c.label), about \(Int(c.mbps)) MB/s") }
         else { print("INFO  this disk's class could not be determined") }
 
+        // 12. Integrity checks on real files of each kind, good and damaged.
+        IntegrityTests.run(base: base, check: check)
+
         print(failures == 0 ? "SELF-TEST PASSED" : "SELF-TEST FAILED: \(failures)")
         return failures == 0 ? 0 : 1
     }
