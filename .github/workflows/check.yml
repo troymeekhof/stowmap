@@ -1,0 +1,36 @@
+name: Check
+
+# A private pre-flight for main: builds and self-tests whatever is pushed to the `check` branch.
+# It never reports as failed (so it sends no failure emails); the outcome is the last line of the
+# "Result" step. Only commits that pass here are pushed to main.
+on:
+  push:
+    branches: [check]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build universal app
+        id: build
+        continue-on-error: true
+        run: DMG_OUT="$RUNNER_TEMP/Stowmap.dmg" ./build.sh --package 2>&1 | tee "$RUNNER_TEMP/build.log"; test -x "${TMPDIR:-/tmp}/stowmap-build/Stowmap.app/Contents/MacOS/Stowmap"
+      - name: Self-test
+        id: test
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        run: '"${TMPDIR:-/tmp}/stowmap-build/Stowmap.app/Contents/MacOS/Stowmap" --selftest'
+      - name: Result
+        if: always()
+        run: |
+          grep -E "error:" "$RUNNER_TEMP/build.log" | head -40 || true
+          echo "CHECK-RESULT build=${{ steps.build.outcome }} test=${{ steps.test.outcome }}"
