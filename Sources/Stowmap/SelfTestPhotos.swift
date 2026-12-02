@@ -169,7 +169,9 @@ enum PhotoTests {
             return
         }
         let dngBytes = fm.contents(atPath: dng)
-        guard let filter = CIRAWFilter(imageURL: URL(fileURLWithPath: dng)), filter.outputImage != nil else {
+        // Opening isn't enough: some Macs open a hand-made DNG but can't decode it (native size 0, empty picture).
+        guard let filter = CIRAWFilter(imageURL: URL(fileURLWithPath: dng)), let probe = filter.outputImage,
+              filter.nativeSize.width > 0, !probe.extent.isEmpty, !probe.extent.isInfinite else {
             print("INFO  photos: this Mac's raw engine won't open the hand-made DNG; the raw path was not exercised")
             let r = PhotoMaker(settings: PhotoSettings()).run(PhotoMaker.photos(under: [dngDir], keepGoing: { true }))
             check(r.first?.outcome == .unsupported && !fm.fileExists(atPath: dngDir + "/JPEG"),

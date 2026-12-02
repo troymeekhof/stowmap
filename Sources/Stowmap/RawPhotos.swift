@@ -474,7 +474,8 @@ final class PhotoMaker: @unchecked Sendable {
             scale = CGFloat(edge) / nativeLong
             filter.scaleFactor = Float(scale)
         }
-        guard let out = filter.outputImage else {
+        guard let out = filter.outputImage, native.width > 0, native.height > 0,
+              !out.extent.isEmpty, !out.extent.isInfinite else {
             return .failure(Failure(outcome: .unsupported, note: unsupportedNote))
         }
         let image = out.oriented(orientation)

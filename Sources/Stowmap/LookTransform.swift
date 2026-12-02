@@ -567,7 +567,8 @@ enum CubeFile {
         var p = Parsed()
         var lineNo = 0
         var sizeSeen = false
-        for raw in text.split(omittingEmptySubsequences: false, whereSeparator: { $0 == "\n" || $0 == "\r" }) {
+        // isNewline also covers "\r\n", which Swift treats as one Character (Windows-made .cube files).
+        for raw in text.split(omittingEmptySubsequences: false, whereSeparator: { $0.isNewline }) {
             lineNo += 1
             var line = Substring(raw)
             if let hash = line.firstIndex(of: "#") { line = line[..<hash] }
