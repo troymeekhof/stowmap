@@ -61,6 +61,11 @@ Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Sc
   repo secret `SPARKLE_PRIVATE_KEY` and prepends appcast.xml. Use runner `macos-15`; `macos-14` is
   retired and `macos-latest` never gets a machine. GitHub's Mac queue can take 1–15 minutes and
   sometimes cancels; re-run it. Building on Troy's Mac avoids the queue.
+- **Never let a build on main fail (Troy's rule).** Every app change goes to the `check` branch first
+  (`git push -f origin HEAD:check`): `check.yml` builds and self-tests and never reports as failed (no emails);
+  read the `CHECK-RESULT` line and any `FAIL` lines in its log. Only push to main once it says
+  build=success test=success. Commit with explicit paths (`git commit <paths>`); never leave files staged
+  from a backup, or they ride along into the next commit (that published an unfinished site once).
 - `pages.yml` publishes `docs/` to the `gh-pages` branch, which GitHub Pages serves.
 - The update feed is cached for five minutes, so the app sees a release a few minutes after it publishes.
 - `GlassCapsule` uses macOS 26 Liquid Glass behind `#if compiler(>=6.2)` so older Xcode still builds.
