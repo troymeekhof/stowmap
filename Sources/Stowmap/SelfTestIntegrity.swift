@@ -85,11 +85,19 @@ enum IntegrityTests {
             expect(judge(save("good.jpg", jpg)), .good, "integrity: a clean JPEG decodes")
             let cutJPG = save("cut.jpg", Array(jpg.prefix(jpg.count * 6 / 10)))
             expect(judge(cutJPG), .damaged, "integrity: a cut-off JPEG is found")
-            if let s = try? Salvage.picture(cutJPG) {
-                check(fm.fileExists(atPath: s.path) && s.kept > 0 && s.kept <= 1 && judge(s.path).verdict == .good,
-                      "integrity: the readable part of a cut-off JPEG is salvaged to a new file (\(Int(s.kept * 100))% kept)")
-            } else {
-                check(false, "integrity: the readable part of a cut-off JPEG is salvaged to a new file")
+            // Salvage needs a photo big enough that a cut leaves picture data, not just headers.
+            if let big = picture(type: UTType.jpeg.identifier, size: 640) {
+                let cutBig = save("cut-big.jpg", Array(big.prefix(big.count * 6 / 10)))
+                do {
+                    let s = try Salvage.picture(cutBig)
+                    let saved = judge(s.path)
+                    check(fm.fileExists(atPath: s.path) && s.kept > 0 && s.kept <= 1 && saved.verdict == .good,
+                          "integrity: the readable part of a cut-off JPEG is salvaged to a new file (\(Int(s.kept * 100))% kept)")
+                    if saved.verdict != .good { print("      salvaged file: \(show(saved))") }
+                } catch {
+                    check(false, "integrity: the readable part of a cut-off JPEG is salvaged to a new file")
+                    print("      salvage said: \(error.localizedDescription)")
+                }
             }
         } else {
             check(false, "integrity: test pictures could be made")
@@ -297,12 +305,16 @@ enum IntegrityTests {
     }
 
     /// A 64×64 test picture encoded as PNG or JPEG.
-    private static func picture(type: String) -> [UInt8]? {
-        guard let ctx = CGContext(data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0,
+    private static func picture(type: String, size: Int = 64) -> [UInt8]? {
+        guard let ctx = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        for y in 0..<64 {
-            ctx.setFillColor(CGColor(red: CGFloat(y) / 64, green: 0.4, blue: 1 - CGFloat(y) / 64, alpha: 1))
-            ctx.fill(CGRect(x: 0, y: y, width: 64, height: 1))
+        // A gradient with fine detail, so the picture compresses like a real photo rather than to almost nothing.
+        for y in 0..<size {
+            for x in stride(from: 0, to: size, by: 4) {
+                let n = CGFloat((x &* 7 &+ y &* 13) % 17) / 40
+                ctx.setFillColor(CGColor(red: CGFloat(y) / CGFloat(size), green: 0.3 + n, blue: 1 - CGFloat(x) / CGFloat(size), alpha: 1))
+                ctx.fill(CGRect(x: x, y: y, width: 4, height: 1))
+            }
         }
         guard let image = ctx.makeImage() else { return nil }
         let data = NSMutableData()
