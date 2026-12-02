@@ -5,3 +5,4 @@ Stowmap.app/
 *.zip
 .DS_Store
 Resources/icon_preview.png
+__pycache__/

@@ -145,7 +145,16 @@ def collector():
     return (f'<div class="card coll">{icon("tray","tray")}<div class="ct"><small>Collector</small><b>3 items  ·  48.2 GB</b></div>'
             f'<div class="chips">{chips}</div><button class="quiet">Clear</button><button class="quiet red">{icon("trash")}Move to Trash</button></div>')
 
-def map_state():
+ROOT_HD = [  # the top of Macintosh HD: what the scan could not read is drawn as Hidden space
+    ("Users", 518.2, "folder", False), ("Hidden space", 86.1, "hidden", False), ("Applications", 74.2, "folder", False),
+    ("Library", 41.8, "folder", False), ("System", 28.6, "folder", False), ("private", 19.4, "folder", True),
+    ("opt", 9.7, "folder", False), ("usr", 2.9, "folder", True), (".Spotlight-V100", 1.1, "folder", True), ("38 small files", 0.4, "small", False)]
+
+def hidden_state():
+    return map_state(ROOT_HD, ["Macintosh HD"], False, "of this drive")
+
+def map_state(FOLDER=FOLDER, path=("Macintosh HD", "Users", "alex"), with_coll=True, of="of this folder"):
+    TOTAL = sum(v for _, v, _, _ in FOLDER)
     top = FOLDER[:9]; rest = FOLDER[9:]
     items = [(v, PAL[i]) for i, (_, v, _, _) in enumerate(top)] + [(sum(v for _, v, _, _ in rest), REST)]
     hot = 1
@@ -156,8 +165,8 @@ def map_state():
         ic = "folder" if kind == "folder" else KICON[kind]
         tint = "#4DBFFF" if kind == "folder" and not hid else ("#8C5CFF" if kind == "video" else "rgba(255,255,255,.55)")
         tag = f'<span class="tag">{icon("eye-slash")}</span>' if hid else ""
-        coll = name == ".Trash"
-        acts = (f'<span class="ib{" amber" if coll else " ghost"}">{icon("tray-arrow-down" if not coll else "tray")}</span><span class="ib">{icon("folder" if kind=="folder" else "magnifying-glass")}</span>'
+        coll = name == ".Trash" and with_coll
+        acts = '<span class="ib none"></span><span class="ib none"></span>' if kind == "hidden" else (f'<span class="ib{" amber" if coll else " ghost"}">{icon("tray-arrow-down" if not coll else "tray")}</span><span class="ib">{icon("folder" if kind=="folder" else "magnifying-glass")}</span>'
                 if kind != "small" else '<span class="ib none"></span><span class="ib">' + icon("folder") + '</span>')
         chev = icon("caret-right", "chev") if kind == "folder" else '<span class="chev"></span>'
         rows.append(f'<div class="row{" hot" if i == hot else ""}{" hid" if hid else ""}"><i class="dot" style="background:{col}"></i>'
@@ -166,10 +175,10 @@ def map_state():
                     f'<span class="rs">{gb(v)}</span><span class="rp">{pct(f)}</span>{acts}{chev}</div>')
     hn, hv = FOLDER[hot][0], FOLDER[hot][1]
     center = (f'<div class="center"><div class="cl" style="color:{PAL[hot]}">{hn}</div><div class="cv">{gb(hv)}</div>'
-              f'<div class="cs">{pct(hv/TOTAL)} of this folder</div></div>')
-    return (header() + tabs(0) + crumbs(["Macintosh HD", "Users", "alex"]) +
+              f'<div class="cs">{pct(hv/TOTAL)} {of}</div></div>')
+    return (header() + tabs(0) + crumbs(list(path)) +
             f'<div class="split"><div class="card dcard">{donut(items, size=268, thick=46, hot=hot)}{center}</div>'
-            f'<div class="card list">{"".join(rows)}</div></div>' + collector())
+            f'<div class="card list">{"".join(rows)}</div></div>' + (collector() if with_coll else ""))
 
 def tree_state():
     T = [  # depth, name, GB, kind, open, hidden, frac-of-parent
@@ -605,7 +614,7 @@ def check_copy_state():
             row("plus-circle", B, "Notes for colour.pdf", "Edit", "Not in the original", "1.2 MB", "file-text", "#FFC74D"))
     foot = (f'<div class="card coll">{icon("warning","tray")}<div class="ct"><small>Not complete yet</small><b>4 files are missing and 2 are different on Studio NAS</b></div>'
             f'<span class="grow"></span><button class="glow sm">{icon("copy")}Copy the missing files</button></div>')
-    return (tool_head("Copy &amp; Verify", "Check 11 Lakeshore Wedding  ·  checked 682 files in 3 min 12 s with xxHash64", MODE(1)) + setup + counters +
+    return (tool_head("Copy &amp; Verify", "Check 11 Lakeshore Wedding  ·  682 files in 3 min 12 s  ·  xxHash64", MODE(1)) + setup + counters +
             f'<div class="card list tree chkl">{rows}</div>' + foot)
 
 SCAN_ALL = dict(scans={"Footage SSD": (.58, "Scanning 58%  ·  862K files"), "Archive 8TB": (.12, "Scanning 12%  ·  96K files"),
@@ -613,7 +622,7 @@ SCAN_ALL = dict(scans={"Footage SSD": (.58, "Scanning 58%  ·  862K files"), "Ar
                 footer="Scanning 3 drives, 2 waiting")
 # key: (body, rail page, rail busy, sidebar arguments or None for a full-width tool page)
 STATES = {
-    "map": (map_state, "Disk Map", None, {}), "tree": (tree_state, "Disk Map", None, {}),
+    "map": (map_state, "Disk Map", None, {}), "hidden": (hidden_state, "Disk Map", None, {}), "tree": (tree_state, "Disk Map", None, {}),
     "types": (types_state, "Disk Map", None, {}), "largest": (largest_state, "Disk Map", None, {}),
     "scanning": (scanning_state, "Disk Map", None, dict(sel="Footage SSD", **SCAN_ALL)),
     "idle": (idle_state, "Disk Map", None, dict(sel="Archive 8TB")),

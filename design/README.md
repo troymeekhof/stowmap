@@ -4,14 +4,26 @@
 method: realistic fidelity, one row component per list, fixed column tracks, one icon family).
 
 - Regenerate: `python3 build.py` (reads `interface.css`, inlines `icons/`, which are Phosphor fill glyphs, MIT).
-- View one state: `interface.html?s=map` (also `tree`, `types`, `largest`, `scanning`, `idle`, `search`, `duplicates`, `copy-setup`, `copy-running`, `copy-pace`, `copy-done`, `check-copy`).
+- View one state: `interface.html?s=map` (also `hidden`, `tree`, `types`, `largest`, `scanning`, `idle`, `search`, `duplicates`, `copy-setup`, `copy-running`, `copy-pace`, `queue`, `copy-done`, `check-copy`).
 - `shots/` holds 2x renders of each state at the default 1200×780 window. Re-render: `NODE_PATH=$(npm root -g) node shoot.js` (Playwright).
 - `build.py` loads the app icon from `../Resources/icon_preview.png` (git-ignored; run `Resources/make_icon.py` or copy it in).
 
 In the app the glyphs are SF Symbols; Inter stands in here for SF Pro.
 
 Decisions the app follows:
-- Window: 250 px sidebar, 22 px content inset, 14 px between blocks, cards 16 px radius.
+- Window (1.6): the rail (`rail.py`, shared with `integrity/build.py`) at the far left, 104 px, background black 30%, 1 px hairline,
+  content from 46 px. Two groups labelled STORAGE and FILE TOOLS (9.5/600, white 35%, 14 px inset, 14 px apart): Disk Map with its
+  sub-item Duplicates (24 px tile, 10.5/600 label to its right, joined by a 1 px white 15% line), then Copy & Verify and Integrity.
+  Main items: 84 px button, radius 12, 34 px tile (radius 10, 16 px glyph), label 11/600 always shown. Selected: gradient tile and a
+  white 9% plate. Busy: a 2.5 px cyan ring around the tile (track white 15%) and the percent under the label, 10 px cyan.
+  The 250 px drive list shows only on Disk Map pages and Search; Duplicates, Copy & Verify and Integrity use the full width.
+  22 px content inset, 14 px between blocks, cards 16 px radius.
+- Copy & Verify header: [Pause, Stop while a job is shown] · New Copy / Check a Copy tabs (290 px) · Queue toggle ("Queue 41%" while busy and hidden, cyan while open).
+  `queue`: a copy to Footage SSD and an integrity check on Studio NAS at once; 264 px Queue column (title + green percent, Stop All,
+  5 px green bar, status line, one row per job: icon, title, 4 px cyan bar while running, one status line). Running view (as CopyRunningView):
+  200 px ring (outer r90 w13 = this job, inner r74 w6 green = whole queue; centre percent 36, phase, "Queue 45%"), speed 34, key
+  (Copied · whole job · Verified · Queue), 96 px graph, four cells, destination lanes, Files list with Next rows, the current file, finished rows.
+- Duplicates: header filter menu (borderless) and Check Again; a 6 px progress row (empty when idle); "Look in" tick boxes, one per scanned drive, with the scan's age; "Not scanned, so not included" line.
 - Rows are one line on shared fixed tracks: dot · icon · name · meter · size · percent · actions.
 - Hidden items carry an eye-slash glyph, not a word. Collector button appears on hover or when collected; the Finder button is always there.
 - Hovering a slice grows it 8 px and dims the others to 55%; the centre label switches to that slice.
