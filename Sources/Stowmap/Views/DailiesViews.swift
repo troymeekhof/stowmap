@@ -43,8 +43,9 @@ struct DailiesFolderMenu: View {
         } label: {
             Label(settings.placeTitle, systemImage: CloudFolders.service(for: settings.basePath) == nil ? "folder" : "icloud")
                 .font(.system(size: 12))
+                .lineLimit(1).truncationMode(.middle)
         }
-        .fixedSize()
+        .frame(maxWidth: 260, alignment: .leading)      // a long folder name truncates instead of pushing past the card
         .help(settings.outputFolder())
         .onAppear { clouds = CloudFolders.list() }
     }

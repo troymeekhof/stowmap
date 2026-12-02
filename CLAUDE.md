@@ -36,7 +36,7 @@ Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Sc
   same device. The queue is a column beside the form; picking a job shows it in full. `DockProgress` draws
   the queue bar on the Dock icon. Listing uses `DirLister.bulk`, a level at a time in parallel.
 - Rail (`TopTabs`, MainViews.swift), 104 pt, two groups: Storage (Disk Map, with Duplicates under it) and File tools
-  (Copy & Verify, Proxies, Integrity, Test Drive; the last two new screens in Views/ToolPanes.swift); larger tiles, names always shown, a progress ring around a busy tile.
+  (Copy & Verify, Proxies, Integrity, Test Drive; Proxies (3 tabs) and Test Drive screens in Views/ToolPanes.swift); larger tiles, names always shown, a progress ring around a busy tile.
   The sidebar is drives only. Duplicates has a tick box per scanned drive (`dupExcluded`).
 - Integrity (Integrity.swift, IntegrityMedia.swift, IntegrityScan.swift, IntegrityModel.swift,
   Views/IntegrityViews.swift): checks every file under chosen folders. Order: checksum list (MHL 1.x,
@@ -85,7 +85,7 @@ Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Sc
     same photo → "already had a JPEG", different photo → " 2". 2–4 renders at once. External queue kind `.photos`,
     queued with its copy (`queuePhotos`/`settlePhotos`, like proxies). `TransferOptions.photos` uses
     `@DefaultIfMissing` so presets saved before it still load. Settle runs before `advance()` when a copy ends,
-    so a dependent job whose copy failed never starts. `PhotoJPEGSection` sits in ProxiesView.
+    so a dependent job whose copy failed never starts. `PhotoJPEGSection` is the JPEGs tab of ProxiesView.
   - Camera metadata (CameraMeta.swift, pure; CameraMetaPDF.swift draws; self-test SelfTestCameraMeta.swift):
     `CameraInfo` (body, serial, firmware, reel/scene/take, ISO/EI, shutter angle/speed, WB/tint, ND, lens, focal, iris,
     focus, sensor/project fps → `offSpeed`, record format, look, GPS, date, operator; `fields` = ordered list for a
@@ -108,7 +108,7 @@ Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Sc
     `queueDailies(after:)` / `settleDailies` like proxies (form copies only, not presets). H.264 ≤ 1920 wide, AAC
     stereo from the first audio track, burn-ins via CoreText boxes composited in CoreImage. `<folder>/<clip>.mp4`,
     hidden temp name, " 2" on clashes. `CloudFolders` lists ~/Library/CloudStorage + iCloud Drive (no network).
-    UI: segmented Proxies / Dailies on the rail's Proxies screen ("Proxies & Dailies").
+    UI: the rail's Proxies screen has three tabs (Proxies for Resolve / Dailies / JPEGs from Raw); title follows the tab.
   - Queue fix: a finished copy now settles its waiting proxies/dailies before `advance()` (before, advance could start
     them first, even after a failed copy, and a duplicate proxies job was queued).
 - Pace.swift: what each drive/link should manage; quiet notes only when a job is well under that.
