@@ -407,7 +407,7 @@
     const g = st.integ, I = D.integ, run = g.phase === 'run';
     const sub = run ? `Checking ${I.folder}  ·  ${int(I.files)} files  ·  every frame parsed` : `Finished  ·  ${int(I.files)} files in 2 hr 21 min  ·  ${g.attention}`;
     const right = run ? `<button class="quiet">${icon('pause')}Pause</button><button class="quiet red">${icon('stop')}Stop</button>` + qToggle(st)
-      : `<button class="quiet">${icon('export')}Export Report</button><button class="quiet">${icon('folder')}Change Folders</button><button class="glow sm" data-id="btn-again" style="flex:none${pr(st, 'btn-again', ';filter:brightness(.88)')}">${icon('shield-check')}Check Again</button>` + qToggle(st);
+      : `<button class="quiet cy">${icon('file-text')}Show Report</button><span class="xmenu">${icon('export')}Export${icon('caret-down', 'cd')}</span><button class="quiet">${icon('folder')}Change Folders</button><button class="glow sm" data-id="btn-again" style="flex:none${pr(st, 'btn-again', ';filter:brightness(.88)')}">${icon('shield-check')}Check Again</button>` + qToggle(st);
     let body;
     if (g.phase === 'setup') body = integSetup(st, D);
     else body = run ? integRun(st, D) : integDone(st, D);
@@ -422,7 +422,10 @@
       ['film-strip', 'Video, frame by frame', 'Every frame is found through the file’s index and checked against its codec. Finds cut-off recordings and zeroed blocks.'],
       ['image', 'Pictures and documents', 'Photos and raw files decoded in full; PNG and ZIP-based files checked against their own checksums.'],
       ['file', 'Everything else', 'Every byte is read, which finds unreadable sectors and files that are only zeros.']];
-    const card = `<div class="card ihow"><div class="ctitle">How each file is checked</div>` + how.map(([ic, t, d]) => `<div class="get"><span class="gi">${icon(ic)}</span><span><b>${t}</b><small>${d}</small></span></div>`).join('') + `</div>`;
+    const chk = (on, t, d) => `<div class="ick"><span class="cbx${on ? ' on' : ''}">${on ? icon('check') : ''}</span><span><b>${t}</b><small>${d}</small></span></div>`;
+    const opts = `<div class="icks">` + chk(false, 'Also decode every video frame', 'Plays each clip through macOS’s own decoders, as an editing app would. Much slower; uses the processor.') +
+      chk(true, 'Save a report (PDF) when the check finishes', 'What each file showed, with the footage details and a contact sheet. Saved in the checked folder, or in Documents › Stowmap Reports for camera cards and read-only drives.') + `</div>`;
+    const card = `<div class="card ihow"><div class="ctitle">How each file is checked</div>` + how.map(([ic, t, d]) => `<div class="get"><span class="gi">${icon(ic)}</span><span><b>${t}</b><small>${d}</small></span></div>`).join('') + opts + `</div>`;
     const lbl = st.qBusy ? icon('queue') + 'Add to Queue' : icon('shield-check') + 'Check Files';
     const foot = `<div class="go"><div class="sum"><span>Nothing in the folders is changed. Files are only read.</span></div><button class="glow xl" data-id="btn-check" style="flex:none${pr(st, 'btn-check', ';filter:brightness(.88)')}">${lbl}</button></div>`;
     return `<div class="split isplit">${fold}${back}</div>${card}${foot}`;
@@ -610,6 +613,12 @@
 .spin.wh{border-color:rgba(255,255,255,.35);border-top-color:#fff;width:12px;height:12px}
 .isplit{flex:none;height:150px}
 .ihow{flex:1;min-height:0;padding:8px 8px 12px;display:flex;flex-direction:column;gap:2px}
+.icks{display:flex;flex-direction:column;gap:10px;margin:6px 10px 0;padding-top:12px;box-shadow:0 -1px 0 rgba(255,255,255,.07)}
+.ick{display:flex;align-items:flex-start;gap:10px}.ick .cbx{margin-top:2px}
+.ick span:last-child{display:flex;flex-direction:column;gap:2px}
+.ick b{font-size:12.5px;font-weight:600}.ick small{font-size:11.5px;font-weight:400;color:rgba(255,255,255,.55)}
+.xmenu{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:rgba(255,255,255,.85);padding:0 4px;flex:none}
+.xmenu .i{width:13px;height:13px}.xmenu .cd{width:9px;height:9px;opacity:.6}
 /* Dock (DockProgress) */
 .dock{position:absolute;padding:10px 12px 14px;border-radius:24px;background:rgba(48,48,58,.62);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 14px 32px -8px rgba(0,0,0,.7);backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4)}
 .dock .dic{position:relative;display:block}

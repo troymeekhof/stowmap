@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Builds design/interface.html: the interface design for Stowmap (source of truth for the SwiftUI views).
-States: ?s=map | tree | types | largest | scanning | idle | search | duplicates | copy-setup | copy-card | copy-running | copy-pace | queue | copy-done | check-copy
+States: ?s=map | tree | types | largest | scanning | idle | search | duplicates | copy-setup | copy-card | copy-running | copy-pace | queue | queue-menu | copy-done | check-copy
 | proxies | test-drive | drive-test | drive-health (1.7).
 Window: the 104 px rail (rail.py); the drive sidebar only on Disk Map pages and Search.  Icons: Phosphor (fill), inlined."""
 import math, os, sys, html
@@ -642,13 +642,29 @@ def copy_running_state(pace=False):
     return (tool_head("Copy &amp; Verify", "Copy 6 items  ·  312 GB to Archive 8TB and Studio NAS  ·  xxHash64",
                       copy_right(0, True, .41)) + job_view(J))
 
-def queue_column():
-    def row(ic, tint, title, line, bar=None, sel=False, x=True, tone=""):
+def ctx_menu():
+    """QueueColumn.menu(job) for a waiting copy with waiting jobs before and after it."""
+    items = ["Show Details", None, "Start Next", "Move Up", "Move Down", "Change Settings…", None, "Take Out of Queue"]
+    return ('<div class="ctxm">' + "".join('<i class="sep"></i>' if t is None else f'<span{" class=\"hi\"" if t == "Start Next" else ""}>{t}</span>'
+                                           for t in items) + '</div>')
+
+def queue_column(menu=False):
+    def row(ic, tint, title, line, bar=None, sel=False, x=True, tone="", extra="", cls=""):
         b = f'<div class="meter work"><i style="width:{bar*100:.0f}%"></i></div>' if bar is not None else ""
         xb = f'<span class="qx">{icon("x")}</span>' if x else ""
-        return (f'<div class="qrow{" on" if sel else ""}"><div class="q1"><span class="qi" style="color:{tint}">{icon(ic)}</span><b>{title}</b>{xb}</div>'
-                f'{b}<div class="ql {tone}">{line}</div></div>')
+        return (f'<div class="qrow{" on" if sel else ""}{cls}"><div class="q1"><span class="qi" style="color:{tint}">{icon(ic)}</span><b>{title}</b>{xb}</div>'
+                f'{b}<div class="ql {tone}">{line}</div>{extra}</div>')
     C, G, A, S = "#40D9FF", "#59E699", "#FFC74D", "rgba(255,255,255,.55)"
+    if menu:
+        rows = (row("arrow-circle-right", C, "Copy 3 items", "41%  ·  318 MB/s  ·  about 9 min left", .41, True, False) +
+                row("shield-check", C, "Check 11 Lakeshore Wedding", "38%  ·  94 MB/s  ·  Studio NAS", .38, False, False) +
+                row("clock", S, "Proxies for 3 items", "Waiting  ·  ProRes 422 Proxy, half size  ·  after the copy is verified") +
+                row("clock", S, "Copy 2 items", "Waiting  ·  99.6 GB to Studio NAS  ·  xxHash64", extra=ctx_menu(), cls=" ctxon") +
+                row("clock", S, "Find duplicates", "Waiting  ·  4 drives") +
+                row("check-circle", G, "Copy Card 02", "1,204 files verified  ·  14 min 20 s"))
+        return (f'<div class="card qcol"><div class="qh"><b>Queue</b><b class="g">45%</b><span class="grow"></span><button class="quiet red sm">Stop All</button></div>'
+                f'<div class="meter qbar"><i style="width:45%"></i></div><div class="qs">2 running, 3 waiting  ·  412 MB/s  ·  about 1 hr 10 min left</div>'
+                f'<div class="qrows">{rows}</div></div>')
     rows = (row("arrow-circle-right", C, "Copy 3 items", "41%  ·  318 MB/s  ·  about 9 min left", .41, True, False) +
             row("shield-check", C, "Check 11 Lakeshore Wedding", "38%  ·  94 MB/s  ·  Studio NAS", .38, False, False) +
             row("clock", S, "Copy 2 items", "Waiting  ·  99.6 GB to Studio NAS  ·  xxHash64") +
@@ -660,14 +676,18 @@ def queue_column():
             f'<div class="meter qbar"><i style="width:45%"></i></div><div class="qs">2 running, 1 waiting  ·  412 MB/s  ·  about 18 min left</div>'
             f'<div class="qrows">{rows}</div></div>')
 
-def queue_state():
+def queue_menu_state():
+    """queue with more jobs waiting, and a waiting copy right-clicked."""
+    return queue_state(menu=True)
+
+def queue_state(menu=False):
     """Two jobs at once: a copy to Footage SSD (shown) and an integrity check on Studio NAS. Queue column open."""
     stats = stat("Copied", "87.1 GB", "of 212.4 GB") + stat("Files", "280", "of 682") + stat("Time left", "9 min", "with verifying") + stat("Elapsed", "4:38", "started 2:16 PM")
     J = dict(job=.41, ver=.34, queue=.45, speed="318", vals=speed_series(end=318), vmax=470, gw=514, stats=stats,
              lanes=[("Footage SSD", "/Ingest/2026", .41, .34, "Writing 318 MB/s", "Verified 241 of 280")], count="280 of 682",
              next=[("A003_C016_1107KT.braw", 8.77), ("A003_C015_1107KT.braw", 5.94)], now=("A003_C014_1107KT.braw", 11.8, .62), done=FILES[:7])
     return (tool_head("Copy &amp; Verify", "Copy 3 items  ·  212.4 GB to Footage SSD  ·  xxHash64  ·  verifying", copy_right(0, True, "open")) +
-            f'<div class="wq"><div class="wqm">{job_view(J)}</div>{queue_column()}</div>')
+            f'<div class="wq"><div class="wqm">{job_view(J)}</div>{queue_column(menu)}</div>')
 
 def copy_done_state():
     center = icon("check-fat", "bigcheck")
@@ -735,6 +755,7 @@ STATES = {
     "copy-running": (copy_running_state, "Copy & Verify", {"Copy & Verify": .41}, None),
     "copy-pace": (lambda: copy_running_state(True), "Copy & Verify", {"Copy & Verify": .41}, None),
     "queue": (queue_state, "Copy & Verify", {"Copy & Verify": .45, "Integrity": .38}, None),
+    "queue-menu": (queue_menu_state, "Copy & Verify", {"Copy & Verify": .45, "Integrity": .38}, None),
     "copy-done": (copy_done_state, "Copy & Verify", None, None),
     "check-copy": (check_copy_state, "Copy & Verify", None, None),
     "proxies": (proxies_state, "Proxies", None, None),

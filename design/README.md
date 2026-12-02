@@ -4,7 +4,7 @@
 method: realistic fidelity, one row component per list, fixed column tracks, one icon family).
 
 - Regenerate: `python3 build.py` (reads `interface.css`, inlines `icons/`, which are Phosphor fill glyphs, MIT).
-- View one state: `interface.html?s=map` (also `hidden`, `tree`, `types`, `largest`, `scanning`, `idle`, `search`, `duplicates`, `copy-setup`, `copy-running`, `copy-pace`, `queue`, `copy-done`, `check-copy`; 1.7: `copy-card`, `proxies`, `test-drive`, `drive-test`, `drive-health`).
+- View one state: `interface.html?s=map` (also `hidden`, `tree`, `types`, `largest`, `scanning`, `idle`, `search`, `duplicates`, `copy-setup`, `copy-running`, `copy-pace`, `queue`, `queue-menu`, `copy-done`, `check-copy`; 1.7: `copy-card`, `proxies`, `test-drive`, `drive-test`, `drive-health`).
 - `shots/` holds 2x renders of each state at the default 1200×780 window. Re-render: `NODE_PATH=$(npm root -g) node shoot.js` (Playwright).
 - `build.py` loads the app icon from `../Resources/icon_preview.png` (git-ignored; run `Resources/make_icon.py` or copy it in).
 
@@ -119,3 +119,15 @@ Not checked here: motion (the mock is static), light mode (the app is dark only)
   handle": one row per format with its data rate and a green check or amber cross for Playback (read speed) and Recording (write speed),
   each needing 1.25× the format's rate. Health: one sentence with its glyph, fact rows, the format note. Footer: the previous test and "Done".
   Sample: Archive 8TB, a USB hard drive, 196 MB/s write and 214 MB/s read.
+
+## Integrity report, queue right-click
+
+- Integrity (`integrity/integrity.html?s=setup`, new state): the setup screen as IntegritySetup draws it. Under the four "How each file is
+  checked" rows, a hairline, then two checkboxes (14 px, cyan when on), each 12.5/600 over an 11.5 secondary caption: "Also decode every
+  video frame" (off) and "Save a report (PDF) when the check finishes" (on, the default).
+- Integrity results header (`results`, `row`): Show Report (cyan quiet, file-text glyph; only once the PDF is saved), the borderless Export
+  menu (Save PDF Report…, Export CSV…), Change Folders, Check Again. "Add Backup Folder…" left the header; it is in the opened row.
+- `queue-menu`: the queue state with three jobs waiting (proxies that wait for the copy to verify, a copy, a duplicate search). The waiting
+  copy is right-clicked: Show Details · Start Next, Move Up, Move Down, Change Settings… · Take Out of Queue (a running job has Pause or
+  Resume and Stop; a finished one Clear from List). The status line's time left is for the whole queue.
+- No mock of a report page: the PDF is drawn by IntegrityReport.swift / OffloadReportPDF.swift and nobody has seen a real one yet.

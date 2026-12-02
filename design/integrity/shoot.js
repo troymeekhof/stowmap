@@ -1,6 +1,6 @@
 // Renders integrity.html into ../shots/integrity-<state>.png at 2x.  NODE_PATH=$(npm root -g) node shoot.js [state ...]
 const { chromium } = require('playwright'); const path = require('path');
-const ALL = ['running', 'results', 'row'];
+const ALL = ['setup', 'running', 'results', 'row'];
 (async () => {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1200, height: 780 }, deviceScaleFactor: 2 });

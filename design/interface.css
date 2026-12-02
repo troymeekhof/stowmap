@@ -475,3 +475,10 @@ mark{background:none;color:#40D9FF}
 .hl{display:flex;align-items:flex-start;gap:8px;font-size:13.5px}.hl .i{width:14px;height:14px;color:rgba(255,255,255,.55);flex:none;margin-top:2px}
 .sft{display:flex;align-items:center;gap:8px;font-size:11.5px;color:rgba(255,255,255,.55);flex:none}.sft .i{width:11px;height:11px}
 .split.cmp .crow{padding-top:3px;padding-bottom:3px}.split.cmp .drop{min-height:54px}.split.cmp .pane{overflow:hidden}
+
+/* ---- queue right-click menu (QueueColumn.menu) ---- */
+.qrow.ctxon{position:relative;z-index:6;box-shadow:inset 0 0 0 2px rgba(64,217,255,.55)}
+.ctxm{position:absolute;left:34px;top:30px;z-index:5;width:196px;padding:5px;border-radius:9px;background:#2c2c36;box-shadow:0 0 0 .5px rgba(255,255,255,.18),0 12px 32px rgba(0,0,0,.55);display:flex;flex-direction:column}
+.ctxm span{font-size:12.5px;font-weight:500;color:rgba(255,255,255,.9);padding:4px 9px;border-radius:5px;white-space:nowrap}
+.ctxm span.hi{background:#3b82f6;color:#fff}
+.ctxm .sep{height:1px;margin:5px 9px;background:rgba(255,255,255,.12)}
