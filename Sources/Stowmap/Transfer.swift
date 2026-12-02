@@ -296,6 +296,7 @@ struct TransferSnapshot: Sendable {
     var started = Date()
     var finished: Date?
     var listPaths: [String] = []      // checksum lists written at the end
+    var reportPaths: [String] = []    // offload reports (PDF) written after the copy
 
     var fraction: Double {
         let total = totalBytes + verifyTotal
@@ -321,11 +322,19 @@ final class TransferEngine: @unchecked Sendable {
     private var manifest: [[(rel: String, size: Int64, hash: String, modified: Date)]]
     private var madeDirs = Set<String>()
     private let chunk = 4 << 20
+    private let namePrefix: String       // cleaned; added to every file name in the destinations
+
+    /// What each destination holds once the run is over: files that copied cleanly, by their path there.
+    var manifestRows: [[(rel: String, size: Int64, hash: String, modified: Date)]] {
+        lock.lock(); defer { lock.unlock() }
+        return manifest
+    }
 
     init(plan: TransferPlan, destinations: [String], options: TransferOptions) {
         self.plan = plan
         self.destinations = destinations
         self.options = options
+        namePrefix = NamePrefix.clean(options.namePrefix)
         let n = destinations.count
         destAlive = Array(repeating: true, count: n)
         manifest = Array(repeating: [], count: n)
@@ -468,13 +477,14 @@ final class TransferEngine: @unchecked Sendable {
 
     private func copyFile(_ e: PlanEntry, id: Int) {
         let count = destinations.count
-        var result = FileResult(id: id, rel: e.rel, size: e.size, states: Array(repeating: .pending, count: count))
+        let rel = NamePrefix.apply(namePrefix, to: e.rel)      // the file's path in each destination
+        var result = FileResult(id: id, rel: rel, size: e.size, states: Array(repeating: .pending, count: count))
         var targets: [Target] = []
         var existing: [(dest: Int, path: String, size: Int64)] = []
 
         for (i, root) in destinations.enumerated() {
             guard destAlive[i] else { result.states[i] = .failed("Destination unavailable"); continue }
-            var final = Self.join(root, e.rel)
+            var final = Self.join(root, rel)
             makeDir((final as NSString).deletingLastPathComponent, dest: i)
             guard destAlive[i] else { result.states[i] = .failed("Destination unavailable"); continue }
             var st = stat()
@@ -671,7 +681,7 @@ final class TransferEngine: @unchecked Sendable {
         finish(result, verifiedSkipBytes: options.verify == .off ? 0 : e.size * Int64(unverified))
 
         for (i, state) in result.states.enumerated() where state.isGood {
-            manifest[i].append((e.rel, e.size, sourceHash, e.modified))
+            manifest[i].append((rel, e.size, sourceHash, e.modified))
         }
     }
 

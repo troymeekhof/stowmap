@@ -149,6 +149,7 @@ final class JobRun: ObservableObject {
     @Published private(set) var destSpeeds: [Double] = []   // bytes per second written, per destination
     @Published private(set) var listedFiles = 0            // found so far while a copy is being listed
     @Published private(set) var runOptions = TransferOptions()
+    @Published private(set) var reportNote: String?        // set while the offload report is being written
 
     // Check a copy
     @Published private(set) var checkFraction: Double = 0
@@ -370,7 +371,29 @@ final class JobRun: ObservableObject {
             state = .attention
             summary = "\(Fmt.count(s.problems.count)) need attention"
         }
+        if runOptions.report && s.phase != .stopped && !runDests.isEmpty {
+            // The job stays in the queue as running (holding its drives) until the report is written.
+            reportNote = "Writing the offload report…"
+            let input = OffloadReport.Input(sources: runSources.map(\.path), destinations: runDests.map(\.path),
+                                            destNames: destNames, options: runOptions, snapshot: s,
+                                            rows: engine.manifestRows)
+            let stopFlag = prepStop
+            let done = summary
+            DispatchQueue.global(qos: .utility).async { [weak self] in
+                let paths = OffloadReport.make(input, keepGoing: { !stopFlag.value })
+                Task { @MainActor in self?.reportFinished(paths, s, state, done) }
+            }
+            return
+        }
         onFinish?(state, summary, s.phase == .stopped ? s.fraction : 1, s, nil)
+    }
+
+    private func reportFinished(_ paths: [String], _ s: TransferSnapshot, _ state: QueueJob.State, _ summary: String) {
+        var s = s
+        s.reportPaths = paths
+        snap = s
+        reportNote = nil
+        onFinish?(state, paths.isEmpty ? summary : summary + ", report saved", 1, s, nil)
     }
 
     // MARK: check a copy
@@ -514,6 +537,10 @@ final class TransferModel: ObservableObject {
     @Published var conflict: ConflictPolicy = .skip        // always starts on the safe choice
     @Published var includeHidden = true
     @Published var writeLists = true
+    @Published var report: Bool = UserDefaults.standard.bool(forKey: "copyReport") {
+        didSet { UserDefaults.standard.set(report, forKey: "copyReport") }
+    }
+    @Published var namePrefix = ""                         // like `conflict`, starts empty for every job
 
     // Check a copy: setup
     @Published var original: String?
@@ -531,7 +558,7 @@ final class TransferModel: ObservableObject {
     /// How many files a folder held when it was last mapped, if a saved map covers it.
     var expectedFiles: (@MainActor (String) -> Int?)?
 
-    private var plans: [String: (plan: TransferPlan, at: Date, hidden: Bool)] = [:]
+    private(set) var plans: [String: (plan: TransferPlan, at: Date, hidden: Bool)] = [:]
 
     var isBusy: Bool { !runs.isEmpty || !external.isEmpty }
     /// A copy or copy check is running (Integrity and Duplicates have their own rail items).
@@ -781,6 +808,7 @@ final class TransferModel: ObservableObject {
         destinations = []
         plans = [:]
         conflict = .skip
+        namePrefix = ""
         mode = 0
         inspectID = nil
     }
@@ -792,8 +820,11 @@ final class TransferModel: ObservableObject {
     var allSized: Bool { sources.allSatisfy { $0.sized } }
 
     private var options: TransferOptions {
-        TransferOptions(hash: hash, verify: verify, conflict: conflict, includeHidden: includeHidden,
-                        skipClutter: true, writeLists: writeLists)
+        var o = TransferOptions(hash: hash, verify: verify, conflict: conflict, includeHidden: includeHidden,
+                                skipClutter: true, writeLists: writeLists)
+        o.report = report
+        o.namePrefix = NamePrefix.clean(namePrefix)
+        return o
     }
 
     /// Why Start is unavailable, or nil when everything is ready.
@@ -929,6 +960,7 @@ final class TransferModel: ObservableObject {
         destinations = []
         plans = [:]
         conflict = .skip
+        namePrefix = ""
         enqueue(job)
     }
 
