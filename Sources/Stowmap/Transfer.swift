@@ -8,7 +8,7 @@ import Foundation
 //  - An existing file is never replaced unless the policy says Replace.
 //  - Verification re-reads what was written from the disk (not the cache) and compares checksums.
 
-enum VerifyMode: String, CaseIterable, Identifiable, Sendable {
+enum VerifyMode: String, CaseIterable, Identifiable, Sendable, Codable {
     case destination, both, off
     var id: String { rawValue }
     var title: String {
@@ -20,7 +20,7 @@ enum VerifyMode: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-enum ConflictPolicy: String, CaseIterable, Identifiable, Sendable {
+enum ConflictPolicy: String, CaseIterable, Identifiable, Sendable, Codable {
     case skip, replace, keepBoth
     var id: String { rawValue }
     var title: String {
@@ -32,14 +32,48 @@ enum ConflictPolicy: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-struct TransferOptions: Sendable {
+struct TransferOptions: Sendable, Codable {
     var hash: HashKind = .xxh64
     var verify: VerifyMode = .destination
     var conflict: ConflictPolicy = .skip
     var includeHidden = true
     var skipClutter = true          // .DS_Store, ._ files, Spotlight and Trash folders
     var writeLists = true           // MHL + plain checksum list in each destination
+    var report = false              // a PDF offload report (footage technicals) in each destination
+    var namePrefix = ""             // added to the front of every copied file's name (e.g. "A001_"); empty = keep names
+    var proxies = ProxySettings()   // Resolve-ready proxies made from the first destination once verified
     var corruptForTest: String?     // self-test only: damage this file after copying, before verifying
+}
+
+/// Proxy files for DaVinci Resolve: written to a "Proxy" folder beside each clip, same base name,
+/// same timecode and duration, so Resolve links them automatically.
+struct ProxySettings: Sendable, Codable, Equatable {
+    enum Size: String, CaseIterable, Identifiable, Sendable, Codable {
+        case half, quarter, hd1080, hd720
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .half: return "Half size"
+            case .quarter: return "Quarter size"
+            case .hd1080: return "1080 high"
+            case .hd720: return "720 high"
+            }
+        }
+    }
+    enum Codec: String, CaseIterable, Identifiable, Sendable, Codable {
+        case proResProxy, proResLT, h264
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .proResProxy: return "ProRes 422 Proxy"
+            case .proResLT: return "ProRes 422 LT"
+            case .h264: return "H.264"
+            }
+        }
+    }
+    var enabled = false
+    var size: Size = .half
+    var codec: Codec = .proResProxy
 }
 
 struct PlanEntry: Sendable {

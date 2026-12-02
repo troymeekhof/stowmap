@@ -121,7 +121,7 @@ struct XXH64 {
     func hex() -> String { String(format: "%016llx", digest()) }
 }
 
-enum HashKind: String, CaseIterable, Identifiable, Sendable {
+enum HashKind: String, CaseIterable, Identifiable, Sendable, Codable {
     case xxh64, md5, sha256
     var id: String { rawValue }
 
