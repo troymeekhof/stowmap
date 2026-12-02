@@ -41,6 +41,7 @@ struct QueueJob: Identifiable {
     var options = TransferOptions()
     var devices: Set<String> = []        // the drives and links it uses; jobs that share none can run together
     var after: UUID?                     // waits for this job to finish first (proxies wait for their copy)
+    var startedAt: Date?                 // when it started running (for the queue's time left)
 
     // Copy
     var sources: [TransferModel.SourceItem] = []
@@ -673,6 +674,7 @@ final class TransferModel: ObservableObject {
     private func start(_ i: Int) {
         if queueStarted == nil { queueStarted = Date() }
         queue[i].state = .running
+        queue[i].startedAt = Date()
         queue[i].counted = true
         let job = queue[i]
         let id = job.id
@@ -724,7 +726,45 @@ final class TransferModel: ObservableObject {
         guard queueStarted != nil else { return }
         let f = queueFraction
         DockProgress.set(f, for: "copy")
-        queueETA = ETA.text(started: queueStarted, fraction: f)
+        queueETA = ETA.text(queueSecondsLeft())
+    }
+
+    /// Time until the whole queue is done. Each running job's own time left, then the waiting jobs laid out
+    /// behind whatever holds their drives (jobs on separate drives run side by side). nil while any running
+    /// job hasn't measured itself yet.
+    func queueSecondsLeft() -> TimeInterval? {
+        let now = Date()
+        var rates: [QueueJob.Kind: [Double]] = [:]                 // bytes per second, by kind
+        var busyUntil: [String: TimeInterval] = [:]                // drive → seconds from now
+        var endOf: [UUID: TimeInterval] = [:]
+        var total: TimeInterval = 0
+        for j in queue where j.state == .running {
+            guard let started = j.startedAt, let left = ETA.seconds(started: started, fraction: j.fraction) else { return nil }
+            let elapsed = now.timeIntervalSince(started)
+            if j.bytes > 0, elapsed > 0 { rates[j.kind, default: []].append(Double(j.bytes) * j.fraction / elapsed) }
+            for d in j.devices { busyUntil[d] = max(busyUntil[d] ?? 0, left) }
+            endOf[j.id] = left
+            total = max(total, left)
+        }
+        let anyRates = rates.values.flatMap { $0 }
+        let knownRunning = queue.filter { $0.state == .running }.compactMap { endOf[$0.id] }
+        let typical = knownRunning.isEmpty ? nil : knownRunning.reduce(0, +) / Double(knownRunning.count)
+        for j in queue where j.state == .waiting {
+            var work: TimeInterval?
+            if j.bytes > 0, let r = (rates[j.kind] ?? anyRates).max(), r > 0 { work = Double(j.bytes) / r }
+            else if j.kind == .proxies, let a = j.after, let copy = queue.first(where: { $0.id == a }), copy.bytes > 0,
+                    let r = rates[.copy]?.max(), r > 0 {
+                work = Double(copy.bytes) / 2 / r            // proxies of a card take about as long as reading it once
+            }
+            guard let w = work ?? typical else { return nil }
+            var start = j.devices.map { busyUntil[$0] ?? 0 }.max() ?? 0
+            if let a = j.after, let e = endOf[a] { start = max(start, e) }
+            let end = start + w
+            for d in j.devices { busyUntil[d] = end }
+            endOf[j.id] = end
+            total = max(total, end)
+        }
+        return total > 0 ? total : nil
     }
 
     /// Progress from a job another screen is running.
@@ -768,6 +808,42 @@ final class TransferModel: ObservableObject {
         queue.removeAll { $0.id == id || ($0.after == id && $0.state == .waiting) }
         if inspectID == id { inspectID = nil }
         advance()
+    }
+
+    /// Moves a waiting job up or down past the next waiting job (running and finished jobs stay put).
+    func moveWaiting(_ id: UUID, up: Bool) {
+        guard let i = queue.firstIndex(where: { $0.id == id }), queue[i].state == .waiting else { return }
+        let others = up ? Array(queue.indices.prefix(i).reversed()) : Array(queue.indices.suffix(from: i + 1))
+        guard let j = others.first(where: { queue[$0].state == .waiting }) else { return }
+        queue.swapAt(i, j)
+        advance()
+    }
+
+    /// Moves a waiting job ahead of every other waiting job.
+    func moveWaitingToFront(_ id: UUID) {
+        guard let i = queue.firstIndex(where: { $0.id == id }), queue[i].state == .waiting,
+              let first = queue.firstIndex(where: { $0.state == .waiting }), first < i else { return }
+        let job = queue.remove(at: i)
+        queue.insert(job, at: first)
+        advance()
+    }
+
+    func canMove(_ id: UUID, up: Bool) -> Bool {
+        guard let i = queue.firstIndex(where: { $0.id == id }), queue[i].state == .waiting else { return false }
+        let others = up ? Array(queue.indices.prefix(i)) : Array(queue.indices.suffix(from: i + 1))
+        return others.contains { queue[$0].state == .waiting }
+    }
+
+    /// Takes a waiting copy out of the queue and puts it back in the form to change and start again.
+    func editWaiting(_ id: UUID) {
+        guard let job = queue.first(where: { $0.id == id }), job.state == .waiting, job.kind == .copy else { return }
+        remove(id)
+        sources = job.sources
+        destinations = job.dests
+        plans = [:]
+        applyFormOptions(job.options)
+        mode = 0
+        inspectID = nil
     }
 
     func clearFinished() {

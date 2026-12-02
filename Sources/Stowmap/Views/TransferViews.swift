@@ -1352,6 +1352,40 @@ struct QueueColumn: View {
         .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(selected ? 0.10 : 0.035)))
         .contentShape(Rectangle())
         .onTapGesture { open(job) }
+        .contextMenu { menu(job) }
+    }
+
+    /// Right-click: pause, stop, reorder, change or remove one job.
+    @ViewBuilder
+    private func menu(_ job: QueueJob) -> some View {
+        Button("Show Details") { open(job) }
+        Divider()
+        switch job.state {
+        case .running:
+            if transfer.canPause(job.id) {
+                if transfer.isPaused(job.id) {
+                    Button("Resume") { transfer.resume(job.id) }
+                } else {
+                    Button("Pause") { transfer.pause(job.id) }
+                }
+            }
+            Button("Stop") { transfer.stop(job.id) }
+        case .waiting:
+            if transfer.canMove(job.id, up: true) {
+                Button("Start Next") { transfer.moveWaitingToFront(job.id) }
+                Button("Move Up") { transfer.moveWaiting(job.id, up: true) }
+            }
+            if transfer.canMove(job.id, up: false) {
+                Button("Move Down") { transfer.moveWaiting(job.id, up: false) }
+            }
+            if job.kind == .copy {
+                Button("Change Settings…") { transfer.editWaiting(job.id) }
+            }
+            Divider()
+            Button("Take Out of Queue") { transfer.remove(job.id) }
+        case .done, .attention, .stopped:
+            Button("Clear from List") { transfer.remove(job.id) }
+        }
     }
 
     private func line(_ job: QueueJob) -> String {
