@@ -4,7 +4,7 @@
 method: realistic fidelity, one row component per list, fixed column tracks, one icon family).
 
 - Regenerate: `python3 build.py` (reads `interface.css`, inlines `icons/`, which are Phosphor fill glyphs, MIT).
-- View one state: `interface.html?s=map` (also `hidden`, `tree`, `types`, `largest`, `scanning`, `idle`, `search`, `duplicates`, `copy-setup`, `copy-running`, `copy-pace`, `queue`, `queue-menu`, `copy-done`, `check-copy`; 1.7: `copy-card`, `proxies`, `test-drive`, `drive-test`, `drive-health`).
+- View one state: `interface.html?s=map` (also `hidden`, `tree`, `types`, `largest`, `scanning`, `idle`, `search`, `duplicates`, `copy-setup`, `copy-running`, `copy-pace`, `queue`, `queue-menu`, `copy-done`, `check-copy`; 1.7: `copy-card`, `proxies`, `test-drive`, `drive-test`, `drive-health`; 1.9: `copy-ledger`, `card-badge`, `dailies`, `jpegs`).
 - `shots/` holds 2x renders of each state at the default 1200×780 window. Re-render: `NODE_PATH=$(npm root -g) node shoot.js` (Playwright).
 - `build.py` loads the app icon from `../Resources/icon_preview.png` (git-ignored; run `Resources/make_icon.py` or copy it in).
 
@@ -131,3 +131,29 @@ Not checked here: motion (the mock is static), light mode (the app is dark only)
   copy is right-clicked: Show Details · Start Next, Move Up, Move Down, Change Settings… · Take Out of Queue (a running job has Pause or
   Resume and Stop; a finished one Clear from List). The status line's time left is for the whole queue.
 - No mock of a report page: the PDF is drawn by IntegrityReport.swift / OffloadReportPDF.swift and nobody has seen a real one yet.
+
+## 1.9: card memory, copy-form rows, Proxies · Dailies · JPEGs from Raw
+
+- Copy form (`copy-setup`, now three sources so the rows fit): under the option cells, in TransferViews order, ProxyOptionRow, PhotoOptionRow
+  ("Make JPEGs from raw photos", size and quality menus, caption "Saved in a JPEG folder beside each raw photo…"), DailiesOptionRow ("Make
+  dailies for review", look menu, folder menu with a cloud glyph for a synced folder, 120 px "Burn-in text" field, quiet "Make Dailies…" at the
+  right, caption naming the burn-ins and the sync app), the report checkbox, then More options open: the name prefix row and ContactSheetLookRow
+  ("Contact sheet look [Rec.709 ▾] Log clips only. Proxies are never changed."), both indented 17 px. `copy-card` shows the JPEG and dailies rows
+  unticked (one line each) and More options closed.
+- Card memory banner (`copy-ledger`): CardLedgerBanner, one row per card under the header (after OffloadBanner when both show), the same
+  plate as the offload banner tinted by state: green safe (seal-check), amber new files (plus-circle), cyan never offloaded, orange changed,
+  red copies missing. Headline 12.5/600, notes 11.5 secondary. Buttons: Dismiss, Show Details (when the card is known), then cyan "Offload…"
+  (never offloaded) or "Offload New Files" (new files). Sample: A007 safe on 2 drives on Nov 28; A008 with 214 new clips.
+- Sidebar badge (`card-badge`): CardLedgerBadge right of the drive name, before the scanned check: capsule, 2/6 padding, glyph 8.5 bold +
+  word 9.5/600 in the state colour on 12% of it ("Offloaded", "214 new", "Changed", "Copies missing", "Not offloaded"). The sidebar only shows
+  on Disk Map pages, so this state is the Archive 8TB page with two cards, A007 and A008, at the top of External.
+- Proxies screen (`proxies`, `dailies`, `jpegs`): a segmented picker under the header (Proxies for Resolve · Dailies · JPEGs from Raw); the
+  title and subtitle follow the tab. Dailies: Clips drop card beside the 330 px Settings card (Look, Save in, Text, Clip name / Timecode / Date,
+  "Also make them after every verified copy", caption), then DailiesJobPanel (title, Open Folder, Stop, detail, clip line, cyan clip bar, "All
+  clips 27% · about 9 min left", green bar, the folder path with the sync note) and the clip rows. The Google Drive folder title nearly fills
+  the 330 px card at 11 px; a longer name would push past it in the app. JPEGs from Raw: PhotoJPEGSection only, one card (title, Full size,
+  Quality 90, sRGB, borderless "Beside each photo", cyan "Choose Folders…"; the job line with a 4 px green bar, Stop and Show; the auto box),
+  the rest of the pane empty as in the app.
+- Integrity setup (`integrity/integrity.html?s=setup`): ContactSheetLookRow under the report checkbox, 22 px in.
+- New glyphs (Phosphor fill, MIT): cloud, aperture, play-circle.
+- No mock of the card history sheet or of a report page.

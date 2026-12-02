@@ -1,6 +1,6 @@
 // Renders every state of interface.html into shots/ at 2x.  NODE_PATH=$(npm root -g) node shoot.js [state ...]
 const { chromium } = require('playwright'); const path = require('path');
-const ALL = ['map', 'hidden', 'tree', 'types', 'largest', 'scanning', 'idle', 'search', 'duplicates', 'copy-setup', 'copy-running', 'copy-pace', 'queue', 'queue-menu', 'copy-done', 'check-copy', 'copy-card', 'proxies', 'test-drive', 'drive-test', 'drive-health'];
+const ALL = ['map', 'hidden', 'tree', 'types', 'largest', 'scanning', 'idle', 'search', 'duplicates', 'copy-setup', 'copy-running', 'copy-pace', 'queue', 'queue-menu', 'copy-done', 'check-copy', 'copy-card', 'copy-ledger', 'card-badge', 'proxies', 'dailies', 'jpegs', 'test-drive', 'drive-test', 'drive-health'];
 (async () => {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1200, height: 780 }, deviceScaleFactor: 2 });

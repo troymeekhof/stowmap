@@ -165,6 +165,8 @@ def setup_state():
             chk(False, "Also decode every video frame", "Plays each clip through macOS’s own decoders, as an editing app would. Much slower; uses the processor.") +
             chk(True, "Save a report (PDF) when the check finishes",
                 "What each file showed, with the footage details and a contact sheet. Saved in the checked folder, or in Documents › Stowmap Reports for camera cards and read-only drives.") +
+            '<div class="xo xin ilook"><span>Contact sheet look</span><button class="quiet mn">Rec.709' + icon("caret-up-down", "cd") + '</button>'
+            '<span class="xh">Log clips only. Proxies are never changed.</span></div>'
             '</div>')
     card = f'<div class="card ihow"><div class="ctitle">How each file is checked</div>{rows}{opts}</div>'
     foot = (f'<div class="go"><div class="sum"><span>Nothing in the folders is changed. Files are only read.</span></div>'

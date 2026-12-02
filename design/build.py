@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Builds design/interface.html: the interface design for Stowmap (source of truth for the SwiftUI views).
 States: ?s=map | tree | types | largest | scanning | idle | search | duplicates | copy-setup | copy-card | copy-running | copy-pace | queue | queue-menu | copy-done | check-copy
-| proxies | test-drive | drive-test | drive-health (1.7).
+| proxies | test-drive | drive-test | drive-health (1.7)
+| copy-ledger | card-badge | dailies | jpegs (1.9).
 Window: the 104 px rail (rail.py); the drive sidebar only on Disk Map pages and Search.  Icons: Phosphor (fill), inlined."""
 import math, os, sys, html
 import rail as RAIL
@@ -68,14 +69,16 @@ DRV = {  # name: (icon, badge colour)
     "Macintosh HD": ("hard-drive", "#40D9FF"), "Footage SSD": ("usb", "#B380FF"), "Archive 8TB": ("hard-drives", "#FFC74D"),
     "Studio NAS": ("network", "#59EBA6"), "Client Deliveries": ("folder", "#FF8CB3")}
 
+CARD_BADGES = {"A007": ("seal-check", "Offloaded", "#59E699"), "A008": ("plus-circle", "214 new", "#FFC74D")}
+
 def badge(name):
     ic, col = DRV[name]
     return f'<span class="badge"><i style="color:{col}">{icon(ic)}</i>{name}</span>'
 
-def sidebar(sel="Macintosh HD", scans=None, query=None, footer=None):
+def sidebar(sel="Macintosh HD", scans=None, query=None, footer=None, cards=False):
     """The drive list, shown beside the rail on the Drives page (and Search) only.
     sel: selected drive name. scans: {drive: (frac or None for a network share, status)}; a drive mapped to "wait" is queued.
-    footer: text of the running Scan All state."""
+    footer: text of the running Scan All state. cards: two camera cards with their card-memory badges (1.9)."""
     scans = scans or {}
     vols = [("Internal", [("Macintosh HD", 0.787, "212.3 GB free of 994.7 GB", True)]),
             ("External", [("Footage SSD", 0.61, "776.4 GB free of 2 TB", True),
@@ -88,12 +91,14 @@ def sidebar(sel="Macintosh HD", scans=None, query=None, footer=None):
         h.append(f'<div class="sbox on">{icon("magnifying-glass")}<span class="q">{query}</span>{icon("x-circle","clr")}</div>')
     else:
         h.append(f'<div class="sbox">{icon("magnifying-glass")}<span class="q">Search all drives</span><kbd>⌘F</kbd></div>')
+    if cards:   # CardLedgerBadge on each card's row, right of the name
+        vols[1][1][:0] = [("A007", 0.70, "38.4 GB free of 128 GB", False), ("A008", 0.42, "74.1 GB free of 128 GB", False)]
     h.append('<div class="vols">')
     for title, rows in vols:
         h.append(f'<div class="grp">{title}</div>')
         for name, frac, sub, scanned in rows:
             on = " on" if name == sel else ""
-            ic = DRV[name][0]
+            ic = DRV[name][0] if name in DRV else "sim-card"
             sc = scans.get(name)
             if sc == "wait":
                 state = ""; sub_h = '<div class="vs">Waiting to scan</div>'
@@ -109,6 +114,9 @@ def sidebar(sel="Macintosh HD", scans=None, query=None, footer=None):
                 col = "#FF6666" if (frac or 0) > 0.92 else ("#FFBF40" if (frac or 0) > 0.82 else "#40D9FF")
                 meter = f'<div class="meter"><i style="width:{frac*100:.0f}%;background:{col}"></i></div>' if frac else ""
                 sub_h = f'<div class="vs">{sub}</div>'
+            if name in CARD_BADGES:
+                bic, btxt, bcol = CARD_BADGES[name]
+                state = f'<span class="cbadge" style="color:{bcol};background:{bcol}1f">{icon(bic)}{btxt}</span>' + state
             h.append(f'<div class="vol{on}"><div class="vic">{icon(ic)}</div><div class="vtx"><div class="vn"><span>{name}</span>{state}</div>{meter}{sub_h}</div></div>')
     if footer:
         allb = f'<div class="scanall run"><span class="spin"></span><span class="sat">{footer}</span><button class="quiet red sm">Stop</button></div>'
@@ -388,16 +396,49 @@ MODE = lambda i: copy_right(i)
 def cbx(on):
     return f'<span class="cbx{" on" if on else ""}">{icon("check") if on else ""}</span>'
 
-def extra_opts():
-    """1.7, as ProxyOptionRow + CopyExtraOptions under the copy options: the proxies row, the report checkbox, More options."""
-    def menu(v): return f'<button class="quiet mn">{v}{icon("caret-up-down","cd")}</button>'
-    return ('<div class="xopts">'
-            f'<div class="xo">{cbx(True)}<span>Make proxies for DaVinci Resolve</span>{menu("Half size")}{menu("ProRes 422 Proxy")}'
-            f'<span class="grow"></span><button class="quiet sm">{icon("film-slate")}Make Proxies…</button></div>'
-            '<div class="xn">Saved in a Proxy folder beside each clip. Resolve links them on import.</div>'
-            f'<div class="xo">{cbx(True)}<span>Add an offload report (PDF) in each destination</span></div>'
-            f'<div class="xo xmore">{icon("caret-right","cr")}<span>More options  ·  names start with A001_</span></div>'
-            '</div>')
+def extra_opts(photos=True, dailies=True, more=False):
+    """Under the copy options, as TransferViews draws them: ProxyOptionRow, PhotoOptionRow, DailiesOptionRow (1.9), then
+    CopyExtraOptions (report checkbox, More options; open: the name prefix and ContactSheetLookRow)."""
+    def menu(v, ic=None): return f'<button class="quiet mn">{icon(ic) if ic else ""}{v}{icon("caret-up-down","cd")}</button>'
+    h = ('<div class="xopts">'
+         f'<div class="xo">{cbx(True)}<span>Make proxies for DaVinci Resolve</span>{menu("Half size")}{menu("ProRes 422 Proxy")}'
+         f'<span class="grow"></span><button class="quiet sm">{icon("film-slate")}Make Proxies…</button></div>'
+         '<div class="xn">Saved in a Proxy folder beside each clip. Resolve links them on import.</div>')
+    if photos:
+        h += (f'<div class="xo">{cbx(True)}<span>Make JPEGs from raw photos</span>{menu("Full size")}{menu("Quality 90")}</div>'
+              '<div class="xn">Saved in a JPEG folder beside each raw photo, with the camera’s own colour and settings.</div>')
+    else:
+        h += f'<div class="xo">{cbx(False)}<span>Make JPEGs from raw photos</span></div>'
+    if dailies:
+        h += (f'<div class="xo">{cbx(True)}<span>Make dailies for review</span>{menu("Rec.709")}{menu("Google Drive › Stowmap Dailies › today", "cloud")}'
+              f'<span class="tf">For review</span><span class="grow"></span><button class="quiet sm">{icon("play-circle")}Make Dailies…</button></div>'
+              '<div class="xn">H.264 with the clip name and timecode burned in. Resolve proxies are never changed. Files here upload with your Google Drive app.</div>')
+    else:
+        h += (f'<div class="xo">{cbx(False)}<span>Make dailies for review</span><span class="grow"></span>'
+              f'<button class="quiet sm">{icon("play-circle")}Make Dailies…</button></div>')
+    h += f'<div class="xo">{cbx(True)}<span>Add an offload report (PDF) in each destination</span></div>'
+    if more:
+        h += (f'<div class="xo xmore">{icon("caret-down","cr")}<span>More options  ·  names start with A001_</span></div>'
+              '<div class="xo xin"><span>Add to the front of every file name</span><span class="tf w">A001_</span>'
+              '<span class="xh">C0001.MP4 becomes A001_C0001.MP4. Folder names stay the same.</span></div>'
+              f'<div class="xo xin"><span>Contact sheet look</span>{menu("Rec.709")}<span class="xh">Log clips only. Proxies are never changed.</span></div>')
+    else:
+        h += f'<div class="xo xmore">{icon("caret-right","cr")}<span>More options  ·  names start with A001_</span></div>'
+    return h + '</div>'
+
+def ledger_banners():
+    """1.9 CardLedgerBanner: one row per plugged-in card the card memory knows. Tint by state (green safe, amber new files)."""
+    def row(ic, col, rgb, title, notes, buttons):
+        n = "".join(f'<small>{x}</small>' for x in notes)
+        return (f'<div class="obn lg" style="background:rgba({rgb},.08);box-shadow:inset 0 0 0 1px rgba({rgb},.22)">'
+                f'<span class="oi" style="color:{col}">{icon(ic)}</span><div class="ot"><b>{title}</b>{n}</div><span class="grow"></span>{buttons}</div>')
+    return ('<div class="lgs">'
+            + row("seal-check", "#59E699", "89,230,153", "A007 was offloaded and verified on 2 drives on Nov 28. Safe to format.", [],
+                  '<button class="quiet">Dismiss</button><button class="quiet">Show Details</button>')
+            + row("plus-circle", "#FFC74D", "255,199,77", "A008: 214 new clips since the last offload on Nov 28.",
+                  ["Everything else is verified on 2 drives."],
+                  f'<button class="quiet">Dismiss</button><button class="quiet">Show Details</button><button class="quiet cy">{icon("arrow-circle-right")}Offload New Files</button>')
+            + '</div>')
 
 def offload_banner():
     """1.7 OffloadBanner: a camera card that fits a preset was plugged in."""
@@ -405,7 +446,7 @@ def offload_banner():
             '<small>To Footage SSD and Studio NAS as A007, ejected once verified.</small></div><span class="grow"></span>'
             f'<button class="quiet">Not now</button><button class="quiet cy">{icon("arrow-circle-right")}Offload</button></div>')
 
-def copy_setup_state(banner=False):
+def copy_setup_state(banner=False, ledger=False):
     SRC = [("A-Cam", "/2026/11 Lakeshore Wedding", 148.6, "412 files"), ("B-Cam", "/2026/11 Lakeshore Wedding", 41.2, "186 files"),
            ("Drone", "/2026/11 Lakeshore Wedding", 22.6, "84 files"), ("Footage", "/2026/10 Brand Film", 71.3, "212 files"),
            ("Audio", "/2026/10 Brand Film", 6.4, "96 files"), ("Project Files", "/2026/10 Brand Film", 21.9, "214 files")]
@@ -423,10 +464,11 @@ def copy_setup_state(banner=False):
     def menu(l, v): return f'<div class="opt"><small>{l}</small><button class="quiet">{v}{icon("caret-up-down","cd")}</button></div>'
     def sw(l, on): return f'<div class="opt"><small>{l}</small><span class="sw{" on" if on else ""}"><i></i></span></div>'
     opts = ('<div class="card opts">' + menu("Checksum", "xxHash64") + menu("Verify", "Destination") + menu("If a file exists", "Skip") +
-            sw("Include hidden files", False) + sw("Write checksum list (MHL)", True) + extra_opts() + '</div>')
+            sw("Include hidden files", False) + sw("Write checksum list (MHL)", True) +
+            (extra_opts(photos=False, dailies=False) if ledger or banner else extra_opts(more=True)) + '</div>')
     foot = (f'<div class="go"><div class="sum"><b>1,204 files  ·  312 GB to 2 destinations</b><span>Needs 624 GB. Both destinations have room.</span></div>'
             f'<button class="glow xl">{icon("shield-check")}Start Copy</button></div>')
-    if banner:   # fewer sources, so the form still fits under the banner
+    if True:   # three sources, so the form still fits under a banner or the 1.9 option rows
         SRC = SRC[:3]
         src = "".join(f'<div class="crow"><span class="sic" style="color:#4DBFFF">{icon("folder")}</span><span class="fn"><b>{n}</b>{loc("Footage SSD", p)}</span>'
                       f'<span class="csz"><b>{gb(v)}</b><small>{c}</small></span><span class="ib ghostx">{icon("x")}</span></div>' for n, p, v, c in SRC)
@@ -434,9 +476,19 @@ def copy_setup_state(banner=False):
                 f'{src}<div class="drop">{icon("tray-arrow-down")}<span>Drop files or folders here</span></div></div>')
         foot = foot.replace("1,204 files  ·  312 GB", "682 files  ·  212.4 GB").replace("Needs 624 GB", "Needs 424.8 GB")
     return (tool_head("Copy &amp; Verify", "Copy files to one or more drives and prove each copy with a checksum.", MODE(0)) +
-            (offload_banner() if banner else "") + f'<div class="split cmp">{left}{right}</div>' + opts + foot)
+            (offload_banner() if banner else "") + (ledger_banners() if ledger else "") + f'<div class="split cmp">{left}{right}</div>' + opts + foot)
 
 # ---------- 1.7: Proxies, Test Drive ----------
+PXTABS = ["Proxies for Resolve", "Dailies", "JPEGs from Raw"]
+
+def px_head(mode):
+    """ProxiesView header: title and subtitle follow the tab; the segmented picker sits under the header (1.9)."""
+    T = [("Proxies", "Small edit copies of your clips that DaVinci Resolve links on import."),
+         ("Dailies", "Review copies with the look and burn-ins, to send or watch anywhere."),
+         ("JPEGs from Raw", "Develop raw photos to JPEGs with the camera’s own colour, saved beside each raw.")][mode]
+    return (tool_head(T[0], T[1], f'<button class="glow sm">{icon("folder-plus")}Choose Folders…</button>') +
+            f'<div class="pxseg">{seg(PXTABS, mode, "sm")}</div>')
+
 def proxies_state():
     """ProxiesView (ToolPanes.swift): drop card + 330 px settings card, then the running job (ProxyJobPanel) and its clip rows."""
     def menu(v): return f'<button class="quiet mn">{v}{icon("caret-up-down","cd")}</button>'
@@ -462,9 +514,48 @@ def proxies_state():
          ("A007_C004_1107KT.MP4", "1920×1080 ProRes 422 Proxy", "check-circle", "#59E699"),
          ("A007_C003_1107KT.MP4", "1920×1080 ProRes 422 Proxy", "check-circle", "#59E699")]
     rows = "".join(f'<div class="pxrow"><span class="ks" style="color:{c}">{icon(ic)}</span><div class="ln2"><b>{n}</b><small>{note}</small></div></div>' for n, note, ic, c in R)
-    return (tool_head("Proxies", "Small edit copies of your clips that DaVinci Resolve links on import.",
-                      f'<button class="glow sm">{icon("folder-plus")}Choose Folders…</button>') +
-            f'<div class="pxtop">{drop}{sets}</div>{job}<div class="card list pxl">{rows}</div>')
+    return px_head(0) + f'<div class="pxtop">{drop}{sets}</div>{job}<div class="card list pxl">{rows}</div>'
+
+def dailies_state():
+    """DailiesPane (DailiesViews.swift): drop card + 330 px settings card, then the running job (DailiesJobPanel) and its clip rows."""
+    def menu(v, ic=None): return f'<button class="quiet mn">{icon(ic) if ic else ""}{v}{icon("caret-up-down","cd")}</button>'
+    drop = (f'<div class="card pane pxd"><div class="phead"><b>Clips</b></div>'
+            f'<div class="drop">{icon("play-circle")}<span>Drop folders of clips here,</span><small>or click Choose Folders.</small></div></div>')
+    sets = ('<div class="card pxs dly"><div class="pxt">' + icon("sliders-horizontal") + 'Settings</div>'
+            f'<div class="pxr"><span>Look</span>{menu("Rec.709")}</div>'
+            f'<div class="pxr"><span>Save in</span>{menu("Google Drive › Stowmap Dailies › today", "cloud")}</div>'
+            '<div class="pxr"><span>Text</span><span class="tf w2">For review</span></div>'
+            f'<div class="xo">{cbx(True)}<span>Clip name</span>{cbx(True)}<span>Timecode</span>{cbx(False)}<span>Date</span></div>'
+            f'<div class="xo">{cbx(True)}<span>Also make them after every verified copy</span></div>'
+            '<div class="xn">H.264 up to 1920 wide with stereo sound, saved as &lt;clip name&gt;.mp4. Camera raw is skipped. '
+            'Files here upload with your Google Drive app.</div></div>')
+    job = ('<div class="card pxj"><div class="pjh"><b>Dailies for A-Cam</b><span class="grow"></span>'
+           f'<button class="quiet">{icon("folder")}Open Folder</button><button class="quiet red">{icon("stop")}Stop</button></div>'
+           '<div class="pjd">H.264, Rec.709 look, burn-ins  ·  after the copy is verified</div>'
+           '<div class="pjc">Clip 7 of 24: A007_C007_1107KT.MP4</div><div class="meter pjm"><i style="width:48%;background:#40D9FF"></i></div>'
+           '<div class="pjd sm">All clips 27%  ·  about 9 min left</div><div class="meter pjm"><i style="width:27%;background:#59E699"></i></div>'
+           '<div class="pjd sm">~/Library/CloudStorage/GoogleDrive/My Drive/Stowmap Dailies/2026-12-02  ·  Files here upload with your Google Drive app.</div></div>')
+    R = [("A007_C006_1107KT.mp4", "1920×1080 H.264", "check-circle", "#59E699"),
+         ("A007_C005_1107KT.mp4", "1920×1080 H.264", "check-circle", "#59E699"),
+         ("A007_C004_1107KT.mp4", "1920×1080 H.264", "check-circle", "#59E699"),
+         ("B001_C002_1107KT.braw", "Camera raw; macOS can’t decode it, so no daily was made", "film-strip", "#40D9FF"),
+         ("A007_C003_1107KT.mp4", "1920×1080 H.264", "check-circle", "#59E699"),
+         ("A007_C002_1107KT.mp4", "1920×1080 H.264", "check-circle", "#59E699"),
+         ("A007_C001_1107KT.mp4", "1920×1080 H.264", "check-circle", "#59E699")]
+    rows = "".join(f'<div class="pxrow"><span class="ks" style="color:{c}">{icon(ic)}</span><div class="ln2"><b>{n}</b><small>{note}</small></div></div>' for n, note, ic, c in R)
+    return px_head(1) + f'<div class="pxtop">{drop}{sets}</div>{job}<div class="card list pxl">{rows}</div>'
+
+def jpegs_state():
+    """PhotoJPEGSection (PhotoViews.swift): one card with the settings in its title row, the current job in one line, the auto box."""
+    def menu(v): return f'<button class="quiet mn">{v}{icon("caret-up-down","cd")}</button>'
+    card = ('<div class="card jpc"><div class="jph"><span class="pxt">' + icon("aperture") + 'JPEGs from raw photos</span><span class="grow"></span>'
+            f'{menu("Full size")}{menu("Quality 90")}{menu("sRGB")}<span class="bl">Beside each photo{icon("caret-down","cd")}</span>'
+            f'<button class="quiet cy sm">{icon("folder-plus")}Choose Folders…</button></div>'
+            '<div class="jps"><div class="jpl"><b>Photo 38 of 120: DSC01038.ARW  ·  31%  ·  about 2 min left</b>'
+            '<div class="meter pjm sm"><i style="width:31%;background:#59E699"></i></div></div>'
+            f'<button class="quiet red">{icon("stop")}Stop</button><button class="quiet">Show</button></div>'
+            f'<div class="xo">{cbx(True)}<span>Also make them after every verified copy</span></div></div>')
+    return px_head(2) + card
 
 TD = [("Macintosh HD", "hard-drive", "Last tested Nov 18: 2,904 MB/s write."), ("Footage SSD", "usb", "Last tested Nov 21: 912 MB/s write."),
       ("Archive 8TB", "hard-drives", "Last tested Nov 12: 201 MB/s write."), ("Studio NAS", "network", "Last tested Nov 14: 108 MB/s write."),
@@ -752,6 +843,8 @@ STATES = {
     "duplicates": (dup_state, "Duplicates", None, None),
     "copy-setup": (copy_setup_state, "Copy & Verify", None, None),
     "copy-card": (lambda: copy_setup_state(True), "Copy & Verify", None, None),
+    "copy-ledger": (lambda: copy_setup_state(ledger=True), "Copy & Verify", None, None),
+    "card-badge": (idle_state, "Disk Map", None, dict(sel="Archive 8TB", cards=True)),
     "copy-running": (copy_running_state, "Copy & Verify", {"Copy & Verify": .41}, None),
     "copy-pace": (lambda: copy_running_state(True), "Copy & Verify", {"Copy & Verify": .41}, None),
     "queue": (queue_state, "Copy & Verify", {"Copy & Verify": .45, "Integrity": .38}, None),
@@ -759,6 +852,8 @@ STATES = {
     "copy-done": (copy_done_state, "Copy & Verify", None, None),
     "check-copy": (check_copy_state, "Copy & Verify", None, None),
     "proxies": (proxies_state, "Proxies", None, None),
+    "dailies": (dailies_state, "Proxies", None, None),
+    "jpegs": (jpegs_state, "Proxies", None, None),
     "test-drive": (test_drive_state, "Test Drive", None, None),
     "drive-test": (lambda: test_drive_state() + drive_sheet(), "Test Drive", None, None),
     "drive-health": (lambda: test_drive_state() + drive_sheet(True), "Test Drive", None, None),
