@@ -39,6 +39,7 @@ struct StowmapApp: App {
                     // One queue for copies, copy checks, integrity checks and duplicate searches.
                     integrity.queue = transfer
                     model.queue = transfer
+                    OffloadAutomation.shared.attach(transfer)
                     transfer.runners[.integrity] = TransferModel.Runner(
                         start: { [weak integrity] job in integrity?.begin(job) },
                         stop: { [weak integrity] in integrity?.stop() },

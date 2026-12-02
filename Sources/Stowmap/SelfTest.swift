@@ -174,6 +174,9 @@ enum SelfTest {
         // 12. Integrity checks on real files of each kind, good and damaged.
         IntegrityTests.run(base: base, check: check)
 
+        // 13. Offload presets: card detection, folder templates, preset files, matching.
+        PresetTests.run(base: base, check: check)
+
         print(failures == 0 ? "SELF-TEST PASSED" : "SELF-TEST FAILED: \(failures)")
         return failures == 0 ? 0 : 1
     }
