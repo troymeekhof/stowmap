@@ -50,7 +50,14 @@
   <figure class="window"><video data-loop autoplay muted loop playsinline preload="metadata" width="1920" height="1080" poster="assets/video/stowmap-hero-poster.webp" aria-label="Stowmap scans a startup disk, the map of the drive appears, two clicks go into the home folder, and three hidden folders are collected and moved to the Trash. Then Copy &amp; Verify copies six folders to two drives and reports all 1,204 files verified."><source src="assets/video/stowmap-hero.webm" type="video/webm"><source src="assets/video/stowmap-hero.mp4" type="video/mp4"></video></figure>
 </div></section>
 
-<section id="features" aria-labelledby="int-h"><div class="wrap feature">
+<section id="features" aria-labelledby="cc-h"><div class="wrap feature">
+  <div class="copy"><p class="eyebrow">Check a Copy</p><h2 id="cc-h">Check a backup is complete</h2>
+  <p>Pick the original folder and the copy, then choose how to compare them: Quick checks names and sizes, Full checks checksums.</p>
+  <p>The result is four counts: Match, Missing from the copy, Different, and Only in the copy, with the files listed under each. One button copies the missing files across.</p></div>
+  <figure class="window crop" style="--pos:0%"><img src="assets/img/check-copy-1200.webp" srcset="assets/img/check-copy-1200.webp 1200w, assets/img/check-copy-1884.webp 1884w" sizes="(max-width:900px) 92vw, 720px" width="1200" height="994" loading="lazy" decoding="async" alt="Check a Copy comparing the folder 11 Lakeshore Wedding on Footage SSD with its copy on Studio NAS: 676 files match, 4 are missing from the copy, 2 are different and 3 are only in the copy."></figure>
+</div></section>
+
+<section aria-labelledby="int-h"><div class="wrap feature flip">
   <div class="copy"><p class="eyebrow">Integrity</p><h2 id="int-h">Find damaged files before you need them</h2>
   <p>Point Integrity at a project, a card or a whole drive and Stowmap checks every file with the strongest test it has. If the folder holds an MHL or checksum list, from Stowmap or from Silverstack, ShotPut or Hedge, each file it covers is checked against it.</p>
   <p>Without a list, Stowmap reads the files themselves. QuickTime and MP4 clips are checked frame by frame (ProRes, H.264, HEVC, DNx), MXF files packet by packet. Photos and camera raw files are decoded in full, and ZIP files, Resolve and Premiere projects are checked against their own checksums. Everything else is read end to end, which finds unreadable spots and files that are only zeros.</p>
@@ -58,7 +65,7 @@
   <figure class="window crop" style="--pos:0%"><video data-loop muted loop playsinline preload="none" width="1200" height="994" poster="assets/video/stowmap-integrity-poster.webp" aria-label="Integrity checks a project folder. A ring and a speed graph fill, a damaged clip appears in the list with the frames that are zeros, the check finishes, and the clip's row opens to a good copy on Cold Storage. Replace with This Copy is clicked and the row turns green."><source src="assets/video/stowmap-integrity.webm" type="video/webm"><source src="assets/video/stowmap-integrity.mp4" type="video/mp4"></video></figure>
 </div></section>
 
-<section aria-labelledby="rep-h"><div class="wrap feature flip">
+<section aria-labelledby="rep-h"><div class="wrap feature">
   <div class="copy"><p class="eyebrow">Repair</p><h2 id="rep-h">Put a good copy back</h2>
   <p>Open a damaged file and Stowmap shows where it looked for other copies: the drives you've scanned and any backup folder you add, such as cold storage. Each copy is checked the same way and compared with the damaged file byte for byte.</p>
   <p>A copy that passes is marked as the one to use. Replace with This Copy puts it where the damaged file was, reads it back to confirm, and keeps the damaged file beside it with "(damaged)" in its name. Resolve and Premiere keep their links because the path stays the same.</p>
@@ -66,14 +73,14 @@
   <figure class="window crop" style="--pos:0%"><img src="assets/img/integrity-row-1200.webp" srcset="assets/img/integrity-row-1200.webp 1200w, assets/img/integrity-row-2400.webp 2400w" sizes="(max-width:900px) 92vw, 720px" width="1200" height="780" loading="lazy" decoding="async" alt="A damaged clip opened in Stowmap's Integrity results. It says frames 2,114 to 2,160 are zeros, lists a good copy on Cold Storage with a Replace with This Copy button, and a copy on LaCie 5TB Shuttle that is also damaged."></figure>
 </div></section>
 
-<section aria-labelledby="q-h"><div class="wrap feature">
+<section aria-labelledby="q-h"><div class="wrap feature flip">
   <div class="copy"><p class="eyebrow">Queue</p><h2 id="q-h">Line up copies, checks and searches</h2>
   <p>Copies, copy checks, integrity checks and duplicate searches all go into one queue. Jobs that use different drives run at the same time. Jobs that share a drive or the network take turns, so they don't slow each other down.</p>
   <p>Every job has its own progress bar and time left, the queue has one for everything, and the Dock icon shows the queue's progress while you work in other apps.</p></div>
   <figure class="window crop" style="--pos:0%"><video data-loop muted loop playsinline preload="none" width="1200" height="994" poster="assets/video/stowmap-queue-poster.webp" aria-label="Three jobs are added to the Stowmap queue: a copy to an SSD, an integrity check on a NAS and a duplicate search. The copy and the check run side by side on their different drives, the search starts when a slot frees up, and the queue's overall bar fills."><source src="assets/video/stowmap-queue.webm" type="video/webm"><source src="assets/video/stowmap-queue.mp4" type="video/mp4"></video></figure>
 </div></section>
 
-<section aria-labelledby="cv-h"><div class="wrap feature flip">
+<section aria-labelledby="cv-h"><div class="wrap feature">
 
   <div class="copy"><p class="eyebrow">Copy &amp; Verify</p><h2 id="cv-h">Copy footage and check every file</h2>
   <p>Copy &amp; Verify is a copier with checksum verification, for moving footage and projects between drives. Pick the files or folders and up to three destinations. Stowmap reads the source once and writes to all of them.</p>
@@ -83,28 +90,21 @@
   <figure class="window crop" style="--pos:0%"><video data-loop muted loop playsinline preload="none" width="1200" height="994" poster="assets/video/stowmap-copy-poster.webp" aria-label="Copy &amp; Verify copies a camera card to two drives while another copy runs in the queue column beside it. A ring and a speed graph fill, and the file list shows the next, current and finished files with their checksums."><source src="assets/video/stowmap-copy.webm" type="video/webm"><source src="assets/video/stowmap-copy.mp4" type="video/mp4"></video></figure>
 </div></section>
 
-<section aria-labelledby="cc-h"><div class="wrap feature">
-  <div class="copy"><p class="eyebrow">Check a Copy</p><h2 id="cc-h">Check a backup is complete</h2>
-  <p>Pick the original folder and the copy, then choose how to compare them: Quick checks names and sizes, Full checks checksums.</p>
-  <p>The result is four counts: Match, Missing from the copy, Different, and Only in the copy, with the files listed under each. One button copies the missing files across.</p></div>
-  <figure class="window crop" style="--pos:0%"><img src="assets/img/check-copy-1200.webp" srcset="assets/img/check-copy-1200.webp 1200w, assets/img/check-copy-1884.webp 1884w" sizes="(max-width:900px) 92vw, 720px" width="1200" height="994" loading="lazy" decoding="async" alt="Check a Copy comparing the folder 11 Lakeshore Wedding on Footage SSD with its copy on Studio NAS: 676 files match, 4 are missing from the copy, 2 are different and 3 are only in the copy."></figure>
-</div></section>
-
-<section aria-labelledby="f1-h"><div class="wrap feature">
+<section aria-labelledby="f1-h"><div class="wrap feature flip">
   <div class="copy"><p class="eyebrow">Drives</p><h2 id="f1-h">Every drive in one sidebar</h2>
   <p>Drives, Duplicates, Copy &amp; Verify and Integrity sit in a rail down the left edge, each with its own progress ring. On the Drives page, your startup SSD, internal and external drives on USB or Thunderbolt, SD cards, and network shares over SMB, AFP or NFS each get a row with a live used and free bar. Plug a drive in and it appears. Unplug it and it goes. Any folder can be scanned too, with the button or by dragging it in.</p>
   <p>Scans run in parallel, and several drives can scan at once. Scan All Drives starts every local drive together and takes network shares one at a time, and each row shows its own progress while it scans.</p></div>
   <figure class="window"><video data-loop muted loop playsinline preload="none" width="1000" height="1198" poster="assets/video/stowmap-scan-poster.webp" aria-label="A never-scanned external drive is picked in the Stowmap sidebar and scanned. A progress ring fills, then the map of the drive appears."><source src="assets/video/stowmap-scan.webm" type="video/webm"><source src="assets/video/stowmap-scan.mp4" type="video/mp4"></video></figure>
 </div></section>
 
-<section aria-labelledby="f2-h"><div class="wrap feature flip">
+<section aria-labelledby="f2-h"><div class="wrap feature">
   <div class="copy"><p class="eyebrow">Map</p><h2 id="f2-h">A map you can click through</h2>
   <p>The Map tab draws the folder you're in as a donut. The biggest items are coloured slices. Hover one to read its name, size and share of the folder. Click it to go inside, and use the breadcrumbs to come back.</p>
   <p>Beside the donut, the same items sit in a ranked list with size bars.</p></div>
   <figure class="window crop" style="--pos:0%"><video data-loop muted loop playsinline preload="none" width="1200" height="994" poster="assets/video/stowmap-drill-poster.webp" aria-label="The pointer hovers the Users slice, clicks into Users and then the alex folder, reads two slices, and returns with the breadcrumb."><source src="assets/video/stowmap-drill.webm" type="video/webm"><source src="assets/video/stowmap-drill.mp4" type="video/mp4"></video></figure>
 </div></section>
 
-<section aria-labelledby="f3-h"><div class="wrap feature">
+<section aria-labelledby="f3-h"><div class="wrap feature flip">
   <div class="copy"><p class="eyebrow">Hidden files</p><h2 id="f3-h">Totals that match Finder</h2>
   <p>Hidden files and folders are part of every scan and carry a small mark, with a toggle to fold them away.</p>
   <p>Some space can't be read by any scan: local snapshots, purgeable space and protected system data. Stowmap gives it its own slice, so the map adds up to the number Finder shows for the drive.</p></div>
