@@ -122,6 +122,7 @@ final class IntegrityModel: ObservableObject {
         filter = .all
         snap = IntegrityScan.Snapshot()
         phase = .running
+        DockProgress.set(0, for: "integrity")
         expected = Hardware.expected(forPath: roots[0])
         rootName = (roots[0] as NSString).lastPathComponent
         if let v = (try? URL(fileURLWithPath: roots[0]).resourceValues(forKeys: [.volumeNameKey]))?.volumeName { rootName = v }
@@ -173,6 +174,7 @@ final class IntegrityModel: ObservableObject {
             judgeLimit(st, stall: s.meter.takeStall())
         }
         snap = st
+        DockProgress.set(st.fraction, for: "integrity")
     }
 
     /// Whole-run graph: neighbours are averaged together as it grows, so it always fits.
@@ -256,6 +258,8 @@ final class IntegrityModel: ObservableObject {
         speed = 0
         eta = nil
         phase = .done
+        DockProgress.set(nil, for: "integrity")
+        NSApp.requestUserAttention(.informationalRequest)
         filter = problems.isEmpty ? .all : .problems
         NSSound(named: problems.isEmpty ? "Glass" : "Basso")?.play()
         if !problems.isEmpty { huntCopies() }

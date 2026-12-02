@@ -84,9 +84,17 @@ enum DockProgress {
 
     private static var tile: Tile?
     private static var shown: Int = -1
+    private static var sources: [String: Double] = [:]
+
+    /// Progress for one kind of work ("copy", "integrity"); nil when it stops. While several run,
+    /// the bar shows their average.
+    static func set(_ fraction: Double?, for source: String) {
+        sources[source] = fraction.map { min(1, max(0, $0)) }
+        show(sources.isEmpty ? nil : sources.values.reduce(0, +) / Double(sources.count))
+    }
 
     /// nil removes the bar.
-    static func set(_ fraction: Double?) {
+    private static func show(_ fraction: Double?) {
         let dock = NSApp.dockTile
         guard let fraction else {
             if tile != nil {
@@ -586,7 +594,7 @@ final class TransferModel: ObservableObject {
         if runs.isEmpty, queueStarted != nil {
             queueStarted = nil
             queueETA = nil
-            DockProgress.set(nil)
+            DockProgress.set(nil, for: "copy")
             NSSound(named: "Glass")?.play()
             NSApp.requestUserAttention(.informationalRequest)
         }
@@ -625,14 +633,14 @@ final class TransferModel: ObservableObject {
             self.advance()
         }
         runs[id] = run
-        DockProgress.set(queueFraction)
+        DockProgress.set(queueFraction, for: "copy")
         run.start(job)
     }
 
     private func refreshQueue() {
         guard queueStarted != nil else { return }
         let f = queueFraction
-        DockProgress.set(f)
+        DockProgress.set(f, for: "copy")
         queueETA = ETA.text(started: queueStarted, fraction: f)
     }
 
