@@ -26,7 +26,7 @@ enum ETA {
 
 /// One copy or check lined up in the queue.
 struct QueueJob: Identifiable {
-    enum Kind { case copy, check, integrity, duplicates, proxies, photos }
+    enum Kind { case copy, check, integrity, duplicates, proxies, photos, dailies }
     enum State { case waiting, running, done, attention, stopped }
 
     let id = UUID()
@@ -62,7 +62,8 @@ struct QueueJob: Identifiable {
     var backups: [String] = []
     var decode = false
     var minSize: Int64 = 0
-    var isExternal: Bool { kind == .integrity || kind == .duplicates || kind == .proxies || kind == .photos }
+    var dailies = DailiesSettings()     // dailies jobs: look, burn-ins and the resolved output folder
+    var isExternal: Bool { kind == .integrity || kind == .duplicates || kind == .proxies || kind == .photos || kind == .dailies }
 
     var isFinished: Bool { state == .done || state == .attention || state == .stopped }
 }
@@ -204,7 +205,7 @@ final class JobRun: ObservableObject {
         switch job.kind {
         case .copy: run(copy: job)
         case .check: run(check: job)
-        case .integrity, .duplicates, .proxies, .photos: break   // run by their own screens (ProxyJobs, PhotoJobs)
+        case .integrity, .duplicates, .proxies, .photos, .dailies: break   // run by their own screens (ProxyJobs, PhotoJobs, DailiesJobs)
         }
     }
 
@@ -543,6 +544,7 @@ final class TransferModel: ObservableObject {
     @Published var writeLists = true
     @Published var proxies: ProxySettings = .saved() { didSet { proxies.save() } }   // Resolve proxies after the copy
     @Published var photos: PhotoSettings = .saved() { didSet { photos.save() } }     // JPEGs from raw photos (RawPhotos.swift)
+    @Published var dailies: DailiesSettings = .saved() { didSet { dailies.save() } } // review copies (Dailies.swift)
     @Published var report: Bool = UserDefaults.standard.bool(forKey: "copyReport") {
         didSet { UserDefaults.standard.set(report, forKey: "copyReport") }
     }
@@ -620,7 +622,7 @@ final class TransferModel: ObservableObject {
         if job.kind == .check { paths += [job.original, job.copy] }
         // A duplicate search mostly reads Stowmap's own maps, with small reads here and there,
         // so it doesn't hold any drive. An integrity check reads its folders end to end.
-        if job.kind == .integrity || job.kind == .proxies || job.kind == .photos { paths += job.roots }
+        if job.kind == .integrity || job.kind == .proxies || job.kind == .photos || job.kind == .dailies { paths += job.roots }
         return Set(paths.map { Hardware.deviceKey(forPath: $0) })
     }
 
@@ -717,9 +719,10 @@ final class TransferModel: ObservableObject {
             self.lastFinishedID = id
             if let done = self.queue.first(where: { $0.id == id }) { self.onJobFinished?(done) }
             self.refreshQueue()
-            // Settle the jobs waiting on this one first, so one whose copy failed never starts.
+            // Settle the jobs waiting on this copy first, so advance() never starts one the copy didn't earn.
             self.settleProxies(after: id, state: state)
             self.settlePhotos(after: id, state: state)
+            self.settleDailies(after: id, state: state)
             self.advance()
         }
         runs[id] = run
@@ -757,7 +760,7 @@ final class TransferModel: ObservableObject {
         for j in queue where j.state == .waiting {
             var work: TimeInterval?
             if j.bytes > 0, let r = (rates[j.kind] ?? anyRates).max(), r > 0 { work = Double(j.bytes) / r }
-            else if j.kind == .proxies || j.kind == .photos, let a = j.after, let copy = queue.first(where: { $0.id == a }), copy.bytes > 0,
+            else if j.kind == .proxies || j.kind == .photos || j.kind == .dailies, let a = j.after, let copy = queue.first(where: { $0.id == a }), copy.bytes > 0,
                     let r = rates[.copy]?.max(), r > 0 {
                 work = Double(copy.bytes) / 2 / r            // proxies of a card take about as long as reading it once
             }
@@ -998,6 +1001,61 @@ final class TransferModel: ObservableObject {
         enqueue(job)
     }
 
+    // MARK: dailies (Dailies.swift, DailiesQueue.swift)
+
+    private func registerDailiesRunner() {
+        if runners[.dailies] == nil {
+            DailiesJobs.shared.queue = self
+            runners[.dailies] = DailiesJobs.shared.runner
+        }
+    }
+
+    /// Lines up the dailies the form asked for, waiting on the copy like proxies do.
+    private func queueDailies(after copy: QueueJob) {
+        guard copy.kind == .copy, dailies.enabled, let dest = copy.dests.first else { return }
+        registerDailiesRunner()
+        var settings = dailies
+        settings.folder = settings.outputFolder()
+        let names = copy.sources.map(\.name)
+        var job = QueueJob(kind: .dailies, title: names.count == 1 ? "Dailies for \(names[0])" : "Dailies for \(names.count) items",
+                           detail: "\(settings.summary)  ·  after the copy is verified")
+        job.roots = copy.sources.map { TransferEngine.join(dest.path, $0.name) }
+        job.dests = [dest]
+        job.dailies = settings
+        job.after = copy.id
+        enqueue(job)
+    }
+
+    /// When a copy ends: its waiting dailies run if every file verified, otherwise they're marked skipped.
+    private func settleDailies(after id: UUID, state: QueueJob.State) {
+        guard let i = queue.firstIndex(where: { $0.after == id && $0.kind == .dailies && $0.state == .waiting }) else { return }
+        guard state == .done else {
+            queue[i].state = .stopped
+            queue[i].summary = state == .stopped ? "Skipped: the copy was stopped" : "Skipped: not every file verified"
+            return
+        }
+        let roots = queue[i].roots.filter { FileManager.default.fileExists(atPath: $0) }
+        guard !roots.isEmpty else {
+            queue[i].state = .stopped
+            queue[i].summary = "Skipped: nothing to make dailies from"
+            return
+        }
+        queue[i].roots = roots
+        queue[i].after = nil
+    }
+
+    func enqueueDailies(roots: [String], settings: DailiesSettings, title: String) {
+        guard !roots.isEmpty else { return }
+        registerDailiesRunner()
+        var s = settings
+        s.folder = s.outputFolder()
+        var job = QueueJob(kind: .dailies, title: title,
+                           detail: "\(s.summary)  ·  \((s.folder as NSString).abbreviatingWithTildeInPath)")
+        job.roots = roots
+        job.dailies = s
+        enqueue(job)
+    }
+
     /// Back to an empty setup screen.
     func reset() {
         sources = []
@@ -1162,6 +1220,7 @@ final class TransferModel: ObservableObject {
         enqueue(job)
         queueProxies(after: job)
         queuePhotos(after: job)
+        queueDailies(after: job)
     }
 
     /// The copy settings as the form has them now (saved into presets).

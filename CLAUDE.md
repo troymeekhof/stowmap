@@ -96,6 +96,21 @@ Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Sc
     Reports: "Camera:" line per body in Footage (replaces "Shot on"), settings line under contact-sheet captions,
     settings on the end of the Format cell only when it fits at normal size. Not read: R3D/BRAW/ARRIRAW/CRM/N-RAW
     headers, MXF KLV, GoPro GPMF.
+  - Look (LookTransform.swift, Views/LookViews.swift): `LogCurve` (published inverse curves; each knows whether its
+    formula takes 10-bit code/1023 or video-range "IRE"), `Gamut` (published xy primaries, all D65; matrices built at
+    run time), Narkowicz ACES-fit tone map, sRGB encode, baked once per (curve, gamut, range) into a 33³ cube run by
+    CIColorCube in a colour-managed-off CIContext. Unsupported curves (D-Log, D-Log M, N-Log, BMD Film Gen 1–4) stay
+    flat and are named. `CubeFile` parses .cube (1D/3D, DOMAIN_*, sizes > 64 resampled). Contact-sheet look is
+    `LookSetting.contactSheet` (UserDefaults `contactSheetLook`), applied in `OffloadReport.analyze` after the Sony
+    XML is read; `Clip.look` feeds `LookTransform.reportLine` under both contact sheets. Never applied to proxies.
+  - Dailies (Dailies.swift, DailiesQueue.swift, Views/DailiesViews.swift): external queue kind `.dailies`, settings in
+    `TransferModel.dailies` (UserDefaults `dailiesSettings`, not in TransferOptions so presets stay decodable);
+    `queueDailies(after:)` / `settleDailies` like proxies (form copies only, not presets). H.264 ≤ 1920 wide, AAC
+    stereo from the first audio track, burn-ins via CoreText boxes composited in CoreImage. `<folder>/<clip>.mp4`,
+    hidden temp name, " 2" on clashes. `CloudFolders` lists ~/Library/CloudStorage + iCloud Drive (no network).
+    UI: segmented Proxies / Dailies on the rail's Proxies screen ("Proxies & Dailies").
+  - Queue fix: a finished copy now settles its waiting proxies/dailies before `advance()` (before, advance could start
+    them first, even after a failed copy, and a duplicate proxies job was queued).
 - Pace.swift: what each drive/link should manage; quiet notes only when a job is well under that.
 - Network shares are listed with `getattrlistbulk` (DirLister.bulk), falling back to readdir + stat.
 - `design/` is the visual source of truth (stageshow-ui mocks; see design/README.md).

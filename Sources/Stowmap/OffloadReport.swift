@@ -50,6 +50,7 @@ enum OffloadReport {
         var camera: String?
         var cameraInfo: CameraInfo?    // body, lens and exposure settings (CameraMeta.swift)
         var thumb: CGImage?
+        var look: LookOutcome = .untouched     // what the contact-sheet look did to the thumbnail (LookTransform.swift)
 
         var name: String { (rel as NSString).lastPathComponent }
     }
@@ -169,6 +170,7 @@ enum OffloadReport {
     /// spread evenly across the card. Four at a time; each one has a time limit.
     static func analyzeAll(_ clips: [Clip], root: String, keepGoing: @escaping () -> Bool) -> [Clip] {
         guard !clips.isEmpty, !root.isEmpty else { return clips }
+        let look = LookSetting.contactSheet
         let count = min(clips.count, maxAnalyzed)
         let pictured = (0..<count).filter { clips[$0].kind != .audio && !opaqueExts.contains(clips[$0].container.lowercased()) }
         var wantThumb = Set<Int>()
@@ -192,7 +194,7 @@ enum OffloadReport {
                 let path = TransferEngine.join(root, c.rel)
                 let thumb = wantThumb.contains(i)
                 let done: Clip
-                if let got = OffloadReport.withTimeout(OffloadReport.perFileSeconds, { OffloadReport.analyze(c, path: path, thumbnail: thumb) }) {
+                if let got = OffloadReport.withTimeout(OffloadReport.perFileSeconds, { OffloadReport.analyze(c, path: path, thumbnail: thumb, look: look) }) {
                     done = got
                 } else {
                     var slow = c
@@ -223,7 +225,8 @@ enum OffloadReport {
         return sem.wait(timeout: .now() + seconds) == .success ? box.value : nil
     }
 
-    static func analyze(_ clip: Clip, path: String, thumbnail: Bool) -> Clip {
+    /// `look` is the contact-sheet look for video thumbnails (nil: the saved setting).
+    static func analyze(_ clip: Clip, path: String, thumbnail: Bool, look: LookSetting? = nil) -> Clip {
         var c = clip
         c.analyzed = true
         let ext = c.container.lowercased()
@@ -241,6 +244,16 @@ enum OffloadReport {
             }
             if c.kind == .video { readSonyXML(&c, path: path) }
             if c.kind == .video { c.color = c.colorInfo.label }
+            // The look needs the full colour (the Sony sidecar can change it), so it goes on last.
+            if let img = c.thumb {
+                if c.kind == .video {
+                    let shown = LookTransform.thumbnail(img, info: c.colorInfo, setting: look ?? LookSetting.contactSheet)
+                    c.thumb = compact(shown.image)
+                    c.look = shown.outcome
+                } else {
+                    c.thumb = compact(img)
+                }
+            }
         }
         attachCameraInfo(&c, path: path)
         return c
@@ -345,7 +358,7 @@ enum OffloadReport {
             gen.requestedTimeToleranceBefore = tolerance
             gen.requestedTimeToleranceAfter = tolerance
             let at = CMTime(seconds: max(0, (c.duration ?? 0) * 0.1), preferredTimescale: 600)
-            if let img = try? gen.copyCGImage(at: at, actualTime: nil) { c.thumb = compact(img) }
+            if let img = try? gen.copyCGImage(at: at, actualTime: nil) { c.thumb = img }   // compacted in analyze, after the look
         }
     }
 

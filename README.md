@@ -57,6 +57,14 @@ Stowmap checks for a new version once a day. Gear menu → **Check for Updates�
   and the camera's defaults, at full size, 4K or 2K, in sRGB or Display P3, and saved in a `JPEG` folder beside
   it (or a folder you choose) with its EXIF, GPS and IPTC. Never overwrites; cameras macOS can't decode yet are
   noted; CinemaDNG clips are skipped.
+- **Contact sheet look.** Log footage in the offload and integrity report contact sheets is shown the way it
+  will look graded: a Rec.709 look built from the camera's published log curve and gamut (S-Log2/3, LogC3/4,
+  V-Log, C-Log/2/3, Apple Log, F-Log/2, Blackmagic Film Gen 5, RED Log3G10), as shot, or through your own
+  .cube LUT. HLG and PQ are tone mapped to SDR. The report says which look was used. Proxies are never changed.
+- **Dailies.** H.264 review copies (up to 1920 wide, stereo AAC) with the look baked in and burn-ins: clip name,
+  running source timecode, your own text ("For review") and the date. After a verified copy or on any folder,
+  saved in Movies › Stowmap Dailies or a Google Drive, Dropbox, OneDrive or iCloud Drive folder, which that
+  app then uploads.
 - **Offload presets.** Save destinations, folder naming (`{date}`, `{card}`, `{n}` reel numbers) and copy
   settings as a preset. When a matching camera card is plugged in, Stowmap offers the preset, or starts it on
   its own. With Eject when verified, the card is ejected only after every file is verified on every
@@ -123,6 +131,9 @@ Sources/Stowmap/ProxyQueue.swift      proxy jobs in the copy queue
 Sources/Stowmap/RawPhotos.swift       JPEGs from raw photos (CIRAWFilter, metadata copy, never-overwrite naming)
 Sources/Stowmap/PhotoQueue.swift      JPEG jobs in the copy queue
 Sources/Stowmap/Views/PhotoViews.swift  JPEG card on the Proxies screen, copy-form row, job view
+Sources/Stowmap/LookTransform.swift   log curves, camera gamuts, filmic tone map, .cube LUTs → CIColorCube
+Sources/Stowmap/Dailies.swift         dailies encoder: look + burn-ins → H.264/AAC MP4; cloud folder list
+Sources/Stowmap/DailiesQueue.swift    dailies jobs in the copy queue
 Sources/Stowmap/Presets.swift         offload presets, folder templates, preset store
 Sources/Stowmap/CardDetect.swift      camera card recognition from folder layout
 Sources/Stowmap/OffloadAutomation.swift  card mounted → offer/start preset → eject when verified

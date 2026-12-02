@@ -132,6 +132,9 @@ private struct IntegritySetup: View {
                         }
                     }
                     .toggleStyle(.checkbox)
+                    if integrity.report {
+                        ContactSheetLookRow().padding(.leading, 20)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

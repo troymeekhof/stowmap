@@ -1,12 +1,23 @@
 import SwiftUI
 
 // Rail screens for two 1.7 tools that otherwise live inside other screens:
-// Proxies (also a Copy & Verify option) and Test Drive (also on a drive's right-click menu).
+// Proxies & Dailies (also Copy & Verify options) and Test Drive (also on a drive's right-click menu).
 
 /// Proxies for DaVinci Resolve: pick or drop folders of clips; each proxy goes in a Proxy folder beside its clip.
+/// Dailies (review copies with the look and burn-ins, Views/DailiesViews.swift) share the screen.
 struct ProxiesView: View {
     @EnvironmentObject var transfer: TransferModel
     @ObservedObject private var jobs = ProxyJobs.shared
+    @AppStorage("proxiesPaneMode") private var mode = 0       // 0 proxies, 1 dailies, 2 JPEGs from raw photos
+
+    private var title: String { ["Proxies", "Dailies", "JPEGs from Raw"][min(max(mode, 0), 2)] }
+    private var subtitle: String {
+        switch mode {
+        case 1: return "Review copies with the look and burn-ins, to send or watch anywhere."
+        case 2: return "Develop raw photos to JPEGs with the camera's own colour, saved beside each raw."
+        default: return "Small edit copies of your clips that DaVinci Resolve links on import."
+        }
+    }
 
     private var proxyJobs: [QueueJob] { transfer.queue.filter { $0.kind == .proxies } }
     /// The running proxy job, else the newest one.
@@ -16,10 +27,36 @@ struct ProxiesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            ToolHeader(title: "Proxies", subtitle: "Small edit copies of your clips that DaVinci Resolve links on import.") {
-                Button { transfer.chooseProxyFolders() } label: { Label("Choose Folders…", systemImage: "folder.badge.plus") }
+            ToolHeader(title: title, subtitle: subtitle) {
+                Button {
+                    switch mode {
+                    case 1: transfer.chooseDailiesFolders()
+                    case 2: transfer.choosePhotoFolders()
+                    default: transfer.chooseProxyFolders()
+                    }
+                } label: { Label("Choose Folders…", systemImage: "folder.badge.plus") }
                     .buttonStyle(GlowButtonStyle())
             }
+            Picker("", selection: $mode) {
+                Text("Proxies for Resolve").tag(0)
+                Text("Dailies").tag(1)
+                Text("JPEGs from Raw").tag(2)
+            }
+            .labelsHidden().pickerStyle(.segmented).fixedSize()
+            if mode == 1 {
+                DailiesPane()
+            } else if mode == 2 {
+                PhotoJPEGSection()
+                Spacer(minLength: 0)
+            } else {
+                proxiesBody
+            }
+        }
+        .padding(.horizontal, 22).padding(.top, 30).padding(.bottom, 18)
+    }
+
+    private var proxiesBody: some View {
+        VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 14) {
                 DropCard(title: "Clips", symbol: "film", onDrop: { urls in
                     let roots = urls.map { $0.standardizedFileURL.path }
@@ -54,7 +91,6 @@ struct ProxiesView: View {
                 }
                 .frame(width: 330)
             }
-            PhotoJPEGSection()
             Group {
                 if let job = current {
                     ProxyJobView(job: job)
@@ -68,7 +104,6 @@ struct ProxiesView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .padding(.horizontal, 22).padding(.top, 30).padding(.bottom, 18)
     }
 
     private func row<P: View>(_ title: String, @ViewBuilder _ picker: () -> P) -> some View {

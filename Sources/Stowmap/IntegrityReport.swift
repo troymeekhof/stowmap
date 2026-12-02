@@ -331,11 +331,17 @@ enum IntegrityReport {
             let cellW = (cw - gap * CGFloat(cols - 1)) / CGFloat(cols)
             let imgH = (cellW * 9 / 16).rounded()
             let cellH = imgH + 26 + OffloadReport.cameraCaptionExtra(thumbs)
-            let room = footerTop - 12 - y - 16 - tableReserve
+            let lookExtra: CGFloat = LookTransform.reportLine(thumbs.map(\.look)) == nil ? 0 : 9
+            let room = footerTop - 12 - y - 16 - lookExtra - tableReserve
             let useRows = min(max(0, Int(room / (cellH + 6))), (thumbs.count + cols - 1) / cols)
             if useRows > 0 {
                 page.text("Contact sheet", sys(8, .medium), Ink.muted, x: x0, y: y, w: cw / 2)
                 y += 14
+                // The look the thumbnails were shown with ("Log clips shown with a Rec.709 look"); none for as shot.
+                if let look = LookTransform.reportLine(thumbs.map(\.look)) {
+                    page.text(look, sys(7.5), Ink.muted, x: x0, y: y - 3, w: cw)
+                    y += 9
+                }
                 for (k, c) in thumbs.prefix(useRows * cols).enumerated() {
                     let tx = x0 + CGFloat(k % cols) * (cellW + gap)
                     let ty = y + CGFloat(k / cols) * (cellH + 6)

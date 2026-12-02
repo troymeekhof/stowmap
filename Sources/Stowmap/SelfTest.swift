@@ -223,6 +223,10 @@ enum SelfTest {
         PhotoTests.run(base: base, check: check)
         // 19. Camera metadata: sidecars (Sony, Canon, P2, DJI, Blackmagic), metadata keys, EXIF, clip names.
         CameraMetaTests.run(base: base, check: check)
+        // 20. The look (log → Rec.709, .cube LUTs) used by contact sheets and dailies.
+        LookTests.run(base: base, check: check)
+        // 21. Dailies: H.264 review copies with the look and burn-ins.
+        DailiesTests.run(base: base, check: check)
 
         print(failures == 0 ? "SELF-TEST PASSED" : "SELF-TEST FAILED: \(failures)")
         return failures == 0 ? 0 : 1
