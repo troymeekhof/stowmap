@@ -26,7 +26,7 @@ enum ETA {
 
 /// One copy or check lined up in the queue.
 struct QueueJob: Identifiable {
-    enum Kind { case copy, check, integrity, duplicates }
+    enum Kind { case copy, check, integrity, duplicates, proxies }
     enum State { case waiting, running, done, attention, stopped }
 
     let id = UUID()
@@ -55,12 +55,12 @@ struct QueueJob: Identifiable {
     var full = false
     var checkResult: CompareResult?
 
-    // Integrity and duplicates (run by their own screens, scheduled here)
+    // Integrity, duplicates and proxies (run outside JobRun, scheduled here). Proxies use `roots` and `options.proxies`.
     var roots: [String] = []
     var backups: [String] = []
     var decode = false
     var minSize: Int64 = 0
-    var isExternal: Bool { kind == .integrity || kind == .duplicates }
+    var isExternal: Bool { kind == .integrity || kind == .duplicates || kind == .proxies }
 
     var isFinished: Bool { state == .done || state == .attention || state == .stopped }
 }
@@ -201,7 +201,7 @@ final class JobRun: ObservableObject {
         switch job.kind {
         case .copy: run(copy: job)
         case .check: run(check: job)
-        case .integrity, .duplicates: break          // run by their own screens
+        case .integrity, .duplicates, .proxies: break          // run by their own screens (proxies: ProxyJobs)
         }
     }
 
@@ -514,6 +514,7 @@ final class TransferModel: ObservableObject {
     @Published var conflict: ConflictPolicy = .skip        // always starts on the safe choice
     @Published var includeHidden = true
     @Published var writeLists = true
+    @Published var proxies: ProxySettings = .saved() { didSet { proxies.save() } }   // Resolve proxies after the copy
 
     // Check a copy: setup
     @Published var original: String?
@@ -585,7 +586,7 @@ final class TransferModel: ObservableObject {
         if job.kind == .check { paths += [job.original, job.copy] }
         // A duplicate search mostly reads Stowmap's own maps, with small reads here and there,
         // so it doesn't hold any drive. An integrity check reads its folders end to end.
-        if job.kind == .integrity { paths += job.roots }
+        if job.kind == .integrity || job.kind == .proxies { paths += job.roots }
         return Set(paths.map { Hardware.deviceKey(forPath: $0) })
     }
 
@@ -679,6 +680,7 @@ final class TransferModel: ObservableObject {
             self.lastFinishedID = id
             self.refreshQueue()
             self.advance()
+            if state == .done { self.proxiesAfterCopy(id) }
         }
         runs[id] = run
         DockProgress.set(queueFraction, for: "copy")
@@ -775,6 +777,20 @@ final class TransferModel: ObservableObject {
         enqueue(job)
     }
 
+    /// Lines up proxies for DaVinci Resolve for every video clip under the roots (see Proxies.swift).
+    func enqueueProxies(roots: [String], settings: ProxySettings, title: String) {
+        guard !roots.isEmpty else { return }
+        if runners[.proxies] == nil {
+            ProxyJobs.shared.queue = self
+            runners[.proxies] = ProxyJobs.shared.runner
+        }
+        var job = QueueJob(kind: .proxies, title: title, detail: "\(settings.summary)  ·  Proxy folder beside each clip")
+        job.roots = roots
+        job.options.proxies = settings
+        job.options.proxies.enabled = true
+        enqueue(job)
+    }
+
     /// Back to an empty setup screen.
     func reset() {
         sources = []
@@ -792,8 +808,10 @@ final class TransferModel: ObservableObject {
     var allSized: Bool { sources.allSatisfy { $0.sized } }
 
     private var options: TransferOptions {
-        TransferOptions(hash: hash, verify: verify, conflict: conflict, includeHidden: includeHidden,
-                        skipClutter: true, writeLists: writeLists)
+        var o = TransferOptions(hash: hash, verify: verify, conflict: conflict, includeHidden: includeHidden,
+                                skipClutter: true, writeLists: writeLists)
+        o.proxies = proxies
+        return o
     }
 
     /// Why Start is unavailable, or nil when everything is ready.
