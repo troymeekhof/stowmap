@@ -199,7 +199,9 @@
       jB.f = tfB;
       const early = Q.earlier.map(([kind, title, summary]) => ({ kind, title, state: 'done', f: 1, line: summary, b: 0, barK: 0 }));
       let q = qstate(t, [...early, jA, jB]);
-      q.status = qStatus(q, q.run > 1 ? 712 : 380, `about ${Math.max(1, Math.ceil((1 - q.f) * 16))} min left`);
+      // time left for the whole queue: each job's own (they use different drives, so they overlap)
+      const leftA = jA.state === 'run' ? (1 - jA.f) * 9 : 0, leftB = jB.state === 'run' ? (1 - tfB) * 14 : 0;
+      q.status = qStatus(q, q.run > 1 ? 712 : 380, etaText(Math.ceil(Math.max(leftA, leftB))));
       if (t >= 12.42) { q = sc.q0; q.show = E.out(seg(t, 12.42, 0.18)); }  // the opening queue comes back for the loop
       const kfs = [
         { t: 1.5, d: 0.8, p: pt(sc, 'CSET', cset({ q, copy: { phase: 'setup', busy: true } }), 'btn-start', 0.85, 0.62) },
@@ -341,12 +343,15 @@
       const Q = D.queue, P0 = local(sc, 600, 560);
       const A0 = 0.95, A1 = 6.9, B0 = 3.0, B1 = 11.0, C0 = 5.25, C1 = 10.6;   // clip time is compressed: real jobs take minutes to hours
       const jA = qjob(t, { kind: 'copy', title: Q.ssd.title, detail: Q.ssd.detail, at: A0, r0: A0, r1: A1, b: 148.6, summary: Q.ssd.summary, ease: x => x, runLine: F => `${Math.floor(F * 100)}%  ·  ${Math.round(395 + 15 * Math.sin(t * 2.3))} MB/s  ·  about ${Math.max(1, Math.ceil((1 - F) * 7))} min left` });
-      const jB = qjob(t, { kind: 'integ', title: Q.integ.title, detail: Q.integ.detail, at: B0, r0: B0, r1: B1, b: 300, summary: '3 need attention', ease: x => x, runLine: F => `${Math.floor(F * 100)}%  ·  ${Math.round(41 + 2 * Math.sin(t * 1.7))} MB/s  ·  ${etaText((1 - F) * 140)}` });
+      const jB = qjob(t, { kind: 'integ', title: Q.integ.title, detail: Q.integ.detail, at: B0, r0: B0, r1: B1, b: 300, summary: '3 need attention', ease: x => x, runLine: F => `${Math.floor(F * 100)}%  ·  ${Math.round(41 + 2 * Math.sin(t * 1.7))} MB/s  ·  ${etaText(Math.ceil((1 - F) * 140))}` });
       const C0run = A1 + 0.25;
       const jC = qjob(t, { kind: 'dups', title: Q.dups.title, detail: Q.dups.detail, at: C0, r0: C0run, r1: C1, b: 60, summary: '14 folder matches  ·  412.6 GB to free', ease: x => x, runLine: F => `${F < 0.3 ? 'Reading maps' : 'Comparing files'}  ${Math.floor(F * 100)}%` });
       const q = qstate(t, [jA, jB, jC]);
       const mb = (jA.state === 'run' ? 395 : 0) + (jB.state === 'run' ? 41 : 0) + (jC.state === 'run' ? 180 : 0);
-      q.status = q.busy ? qStatus(q, mb, etaText((1 - q.f) * 150)) : '';
+      // time left for the whole queue: each job's own; the copy and the check overlap, the search waits for the copy's drives
+      const own = (j, m) => j.at != null && t < j.at ? 0 : j.state === 'run' ? (1 - j.f) * m : j.state === 'wait' ? m : 0;
+      const leftA = own(jA, 7), leftC = t < C0 ? 0 : jC.state === 'wait' ? leftA + 3 : own(jC, 3);
+      q.status = q.busy ? qStatus(q, mb, etaText(Math.ceil(Math.max(leftA, own(jB, 140), leftC)))) : '';
       // pages: Copy & Verify (setup -> the running copy) -> Integrity (setup -> running) -> Duplicates (waiting -> running)
       const busy = q.busy;
       const CD = Q.ssd.data;
