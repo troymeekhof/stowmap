@@ -132,10 +132,11 @@ enum ProxyTests {
 
     /// Writes the test clip. H.264 first; Motion JPEG if this Mac has no H.264 encoder. Returns the codec used.
     static func makeClip(at path: String) -> String? {
-        for (codec, name) in [(AVVideoCodecType.h264, "H.264"), (AVVideoCodecType.jpeg, "Motion JPEG")] {
+        for (codec, name) in [(AVVideoCodecType.h264, "H.264"), (AVVideoCodecType.proRes422, "ProRes 422"),
+                              (AVVideoCodecType.jpeg, "Motion JPEG")] {
             try? FileManager.default.removeItem(atPath: path)
             if write(path, codec: codec) { return name }
-            print("INFO  proxies: couldn't write a \(name) test clip")
+            print("INFO  proxies: couldn't write a \(name) test clip (\(lastFailure))")
         }
         return nil
     }
@@ -150,9 +151,20 @@ enum ProxyTests {
         return true
     }
 
+    private static var lastFailure = ""
+
     private static func write(_ path: String, codec: AVVideoCodecType) -> Bool {
+        var stage = "setup"
+        var writerRef: AVAssetWriter?
+        defer {
+            if FileManager.default.fileExists(atPath: path) == false || writerRef?.status != .completed {
+                lastFailure = "at \(stage): \(writerRef?.error.map { "\($0)" } ?? "no writer error")"
+            }
+        }
         let w = 640, h = 360
         guard let writer = try? AVAssetWriter(outputURL: URL(fileURLWithPath: path), fileType: .mov) else { return false }
+        writerRef = writer
+        stage = "video settings"
         let vSettings: [String: Any] = [AVVideoCodecKey: codec.rawValue, AVVideoWidthKey: w, AVVideoHeightKey: h]
         guard writer.canApply(outputSettings: vSettings, forMediaType: .video) else { return false }
         let vIn = AVAssetWriterInput(mediaType: .video, outputSettings: vSettings)
@@ -185,15 +197,18 @@ enum ProxyTests {
         let tIn = AVAssetWriterInput(mediaType: .timecode, outputSettings: nil, sourceFormatHint: tcDesc)
         tIn.expectsMediaDataInRealTime = false
 
+        stage = "adding inputs (video \(writer.canAdd(vIn)), audio \(writer.canAdd(aIn)), timecode \(writer.canAdd(tIn)))"
         guard writer.canAdd(vIn), writer.canAdd(aIn), writer.canAdd(tIn) else { return false }
         writer.add(vIn)
         writer.add(aIn)
         writer.add(tIn)
         let kind = AVAssetTrack.AssociationType.timecode.rawValue
         if vIn.canAddTrackAssociation(withTrackOf: tIn, type: kind) { vIn.addTrackAssociation(withTrackOf: tIn, type: kind) }
+        stage = "start writing"
         guard writer.startWriting() else { return false }
         writer.startSession(atSourceTime: .zero)
 
+        stage = "timecode sample"
         guard let tcSample = timecodeSample(tcDesc), waitReady(tIn), tIn.append(tcSample) else {
             writer.cancelWriting()
             return false
@@ -203,6 +218,7 @@ enum ProxyTests {
         // 0.2-second slices of picture and sound, so the writer can interleave them.
         let perSlice = 5, audioPerSlice = 9_600
         for slice in 0..<(frames / perSlice) {
+            stage = "video slice \(slice)"
             for f in (slice * perSlice)..<((slice + 1) * perSlice) {
                 guard waitReady(vIn), let pb = picture(f, adaptor: adaptor, w: w, h: h),
                       adaptor.append(pb, withPresentationTime: CMTime(value: CMTimeValue(f), timescale: fps)) else {
@@ -210,6 +226,7 @@ enum ProxyTests {
                     return false
                 }
             }
+            stage = "audio slice \(slice)"
             guard waitReady(aIn), let s = sound(start: slice * audioPerSlice, count: audioPerSlice, desc: audioDesc),
                   aIn.append(s) else {
                 writer.cancelWriting()
@@ -218,6 +235,7 @@ enum ProxyTests {
         }
         vIn.markAsFinished()
         aIn.markAsFinished()
+        stage = "finishing"
         writer.endSession(atSourceTime: CMTime(value: CMTimeValue(frames), timescale: fps))
         let done = DispatchSemaphore(value: 0)
         writer.finishWriting { done.signal() }
