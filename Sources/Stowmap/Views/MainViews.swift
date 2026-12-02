@@ -161,25 +161,25 @@ struct TopTabs: View {
         Button {
             withAnimation(.easeOut(duration: 0.18)) { action() }
         } label: {
-            HStack(spacing: 6) {
-                tile(symbol, size: 24, icon: 12, radius: 8, selected: selected, busy: busy, fraction: fraction)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(title).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            // Stacked like the main items so the label gets the rail's full width (side by side, "Duplicates" was cut off).
+            VStack(spacing: 4) {
+                tile(symbol, size: 26, icon: 12, radius: 8, selected: selected, busy: busy, fraction: fraction)
+                VStack(spacing: 0) {
+                    Text(title).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).fixedSize()
                         .foregroundStyle(selected ? Color.white : Color.white.opacity(0.7))
                     if busy, let fraction {
                         Text(Fmt.pct(fraction)).font(.system(size: 9.5, weight: .semibold)).monospacedDigit()
                             .foregroundStyle(Theme.cyan)
                     }
                 }
-                Spacer(minLength: 0)
             }
-            .padding(.leading, 10).padding(.vertical, 6).padding(.trailing, 4)
-            .frame(width: 84, alignment: .leading)
+            .padding(.vertical, 7)
+            .frame(width: 84)
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .fill(Color.white.opacity(selected ? 0.09 : 0.0001)))
-            .overlay(alignment: .topLeading) {
+            .overlay(alignment: .top) {
                 // Joins Duplicates to Disk Map above it.
-                Rectangle().fill(Color.white.opacity(0.15)).frame(width: 1, height: 10).offset(x: 22, y: -8)
+                Rectangle().fill(Color.white.opacity(0.15)).frame(width: 1, height: 8).offset(y: -6)
             }
             .contentShape(Rectangle())
         }
