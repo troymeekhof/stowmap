@@ -5,7 +5,7 @@ import AppKit
 // Page 1 is the whole story on its own; a long clip list continues on the pages after it.
 
 extension OffloadReport {
-    private enum Ink {
+    enum Ink {
         static let text = NSColor(srgbRed: 0.10, green: 0.09, blue: 0.08, alpha: 1)
         static let secondary = NSColor(srgbRed: 0.40, green: 0.37, blue: 0.33, alpha: 1)
         static let muted = NSColor(srgbRed: 0.58, green: 0.55, blue: 0.50, alpha: 1)
@@ -19,11 +19,11 @@ extension OffloadReport {
         static let badWash = NSColor(srgbRed: 0.99, green: 0.93, blue: 0.91, alpha: 1)
     }
 
-    private static let pageW: CGFloat = 612
-    private static let pageH: CGFloat = 792
-    private static let margin: CGFloat = 40
-    private static let footerTop: CGFloat = 792 - 44
-    private static let rowH: CGFloat = 13
+    static let pageW: CGFloat = 612
+    static let pageH: CGFloat = 792
+    static let margin: CGFloat = 40
+    static let footerTop: CGFloat = 792 - 44
+    static let rowH: CGFloat = 13
 
     /// One row of the clip table.
     private struct Row {
@@ -37,7 +37,7 @@ extension OffloadReport {
     }
 
     /// Draws into a PDF page with a top-left origin, so layout reads top to bottom.
-    private final class Canvas {
+    final class Canvas {
         let ctx: CGContext
         init(_ ctx: CGContext) { self.ctx = ctx }
 
@@ -163,13 +163,13 @@ extension OffloadReport {
     static func plural(_ n: Int, _ one: String, _ many: String) -> String { "\(Fmt.count(n)) \(n == 1 ? one : many)" }
 
     /// "HEVC 10-bit", "ProRes 422 HQ 10-bit".
-    private static func codecText(_ c: Clip) -> String? {
+    static func codecText(_ c: Clip) -> String? {
         guard let codec = c.codec else { return nil }
         if c.kind == .video, let b = c.bits { return "\(codec) \(b)-bit" }
         return codec
     }
 
-    private static func audioText(_ c: Clip) -> String {
+    static func audioText(_ c: Clip) -> String {
         var parts: [String] = []
         if c.channels > 0 { parts.append("\(c.channels) ch") }
         if c.sampleRate > 0 { parts.append(kHz(c.sampleRate)) }
@@ -178,7 +178,7 @@ extension OffloadReport {
     }
 
     /// Compact technicals for the table and contact sheet.
-    private static func formatCell(_ c: Clip) -> (String, Bool) {
+    static func formatCell(_ c: Clip) -> (String, Bool) {
         if !c.readable { return ("\(c.container) · \(c.note ?? "Not readable by macOS")", true) }
         if !c.analyzed { return ("\(c.container) · not analyzed", true) }
         if let note = c.note { return ("\(c.container) · \(note)", true) }
@@ -213,7 +213,7 @@ extension OffloadReport {
     }
 
     /// The footage in a few lines: one per format, then stills, audio and anything macOS couldn't read.
-    private static func footageLines(_ clips: [Clip]) -> [String] {
+    static func footageLines(_ clips: [Clip]) -> [String] {
         var lines: [String] = []
         let videos = clips.filter { $0.kind == .video && $0.readable && $0.analyzed && $0.note == nil }
         var groups: [(key: String, count: Int, rate: Double, rated: Int)] = []
