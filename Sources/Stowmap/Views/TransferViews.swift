@@ -37,6 +37,7 @@ struct CopyView: View {
                         .buttonStyle(QuietButtonStyle(tint: Theme.bad))
                         .help("Stop this job. The rest of the queue carries on.")
                 }
+                PresetsMenu()
                 GlassTabs(selection: tab, tabs: [
                     ("New Copy", "square.and.arrow.down.on.square"), ("Check a Copy", "checklist"),
                 ])
@@ -48,6 +49,7 @@ struct CopyView: View {
                 .buttonStyle(QuietButtonStyle(tint: transfer.showQueue ? Theme.cyan : .white))
                 .help(transfer.showQueue ? "Hide the queue" : "Show the queue")
             }
+            OffloadBanner()
             HStack(alignment: .top, spacing: 14) {
                 Group {
                     if let job = transfer.shownJob {

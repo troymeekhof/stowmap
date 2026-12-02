@@ -176,6 +176,8 @@ enum SelfTest {
 
         // 13. Test Drive: a tiny speed test that leaves nothing behind, and diskutil health parsing.
         DriveCheckTests.run(base: base, check: check)
+        // 14. Offload presets: card detection, folder templates, preset files, matching.
+        PresetTests.run(base: base, check: check)
 
         print(failures == 0 ? "SELF-TEST PASSED" : "SELF-TEST FAILED: \(failures)")
         return failures == 0 ? 0 : 1

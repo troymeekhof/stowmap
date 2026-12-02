@@ -536,8 +536,16 @@ final class AppModel: ObservableObject {
         let nc = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification,
                      NSWorkspace.didRenameVolumeNotification] {
-            observers.append(nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor in self?.refresh() }
+            observers.append(nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                let url = note.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL
+                let mounted = note.name == NSWorkspace.didMountNotification
+                let unmounted = note.name == NSWorkspace.didUnmountNotification
+                Task { @MainActor in
+                    self?.refresh()
+                    // Offload presets: a known card may have been plugged in.
+                    if let url, mounted { OffloadAutomation.shared.volumeMounted(url) }
+                    if let url, unmounted { OffloadAutomation.shared.volumeUnmounted(url) }
+                }
             })
         }
         timer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in

@@ -530,6 +530,8 @@ final class TransferModel: ObservableObject {
 
     /// How many files a folder held when it was last mapped, if a saved map covers it.
     var expectedFiles: (@MainActor (String) -> Int?)?
+    /// Called when a copy or copy check ends (offload presets eject verified cards).
+    var onJobFinished: (@MainActor (QueueJob) -> Void)?
 
     private var plans: [String: (plan: TransferPlan, at: Date, hidden: Bool)] = [:]
 
@@ -677,6 +679,7 @@ final class TransferModel: ObservableObject {
             }
             self.runs[id] = nil
             self.lastFinishedID = id
+            if let done = self.queue.first(where: { $0.id == id }) { self.onJobFinished?(done) }
             self.refreshQueue()
             self.advance()
         }
@@ -930,6 +933,47 @@ final class TransferModel: ObservableObject {
         plans = [:]
         conflict = .skip
         enqueue(job)
+    }
+
+    /// The copy settings as the form has them now (saved into presets).
+    var formOptions: TransferOptions { options }
+
+    /// Puts a preset's copy settings into the form. Keep in step with `options`.
+    func applyFormOptions(_ o: TransferOptions) {
+        hash = o.hash
+        verify = o.verify
+        conflict = o.conflict
+        includeHidden = o.includeHidden
+        writeLists = o.writeLists
+    }
+
+    /// Lines up a copy with explicit inputs (offload presets). The job lists its sources when it starts.
+    @discardableResult
+    func enqueueCopy(sources srcs: [String], dests: [String], options o: TransferOptions, title: String,
+                     detail: String? = nil, bytes: Int64 = 0) -> UUID {
+        let items = dests.map { path -> DestItem in
+            var item = DestItem(path: path)
+            let rv = try? URL(fileURLWithPath: path).resourceValues(forKeys: [.volumeNameKey, .volumeTotalCapacityKey,
+                                                                              .volumeAvailableCapacityKey])
+            item.volumeName = rv?.volumeName ?? ""
+            item.total = Int64(rv?.volumeTotalCapacity ?? 0)
+            item.free = Int64(rv?.volumeAvailableCapacity ?? 0)
+            return item
+        }
+        let destText = items.map { $0.volumeName.isEmpty ? $0.name : $0.volumeName }.joined(separator: " and ")
+        var job = QueueJob(kind: .copy, title: title,
+                           detail: detail ?? "\(destText)  ·  \(o.hash.title)  ·  \(verifyText(o.verify))")
+        job.options = o
+        job.sources = srcs.map { path -> SourceItem in
+            var isDir: ObjCBool = false
+            _ = FileManager.default.fileExists(atPath: path, isDirectory: &isDir)
+            return SourceItem(path: path, isFolder: isDir.boolValue)
+        }
+        job.dests = items
+        job.destNames = items.map { $0.volumeName.isEmpty ? $0.name : "\($0.volumeName) · \($0.name)" }
+        job.bytes = bytes
+        enqueue(job)
+        return job.id
     }
 
     // MARK: check a copy
