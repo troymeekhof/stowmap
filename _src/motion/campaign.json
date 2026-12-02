@@ -682,9 +682,49 @@
     "detail": "312 GB to Archive 8TB, Studio NAS  ·  xxHash64  ·  verifying"
    },
    "ssd": {
-    "title": "Copy A-Cam",
-    "detail": "148.6 GB to Footage SSD  ·  xxHash64  ·  verifying",
-    "summary": "412 files verified"
+    "title": "Copy 3 items",
+    "detail": "141 GB to Footage SSD  ·  xxHash64  ·  verifying",
+    "summary": "432 files verified",
+    "data": {
+     "from": "mac",
+     "total": 141,
+     "files": "432",
+     "filesN": 432,
+     "seconds": 372,
+     "time": "6 min 12 s",
+     "avg": "379 MB/s",
+     "ticks": 22,
+     "sources": [
+      {
+       "n": "A-Cam",
+       "p": "/Users/alex/Movies/12 Harbor Shoot",
+       "s": 96.2,
+       "c": 268
+      },
+      {
+       "n": "B-Cam",
+       "p": "/Users/alex/Movies/12 Harbor Shoot",
+       "s": 41.7,
+       "c": 120
+      },
+      {
+       "n": "Audio",
+       "p": "/Users/alex/Movies/12 Harbor Shoot",
+       "s": 3.1,
+       "c": 44
+      }
+     ],
+     "dests": [
+      {
+       "k": "ssd",
+       "p": "/2026/12 Harbor Shoot",
+       "used": 0.61,
+       "add": 0.07,
+       "free": "776.4 GB free",
+       "after": "635.4 GB after this copy"
+      }
+     ]
+    }
    },
    "integ": {
     "title": "Check 20261103 Brace Homes",
@@ -693,7 +733,19 @@
    "dups": {
     "title": "Find duplicates",
     "detail": "Macintosh HD, Footage SSD  ·  10 MB and up"
-   }
+   },
+   "earlier": [
+    [
+     "check",
+     "Check 10 Brand Film",
+     "Complete, 522 checksums match"
+    ],
+    [
+     "copy",
+     "Copy Card 03",
+     "186 files verified"
+    ]
+   ]
   },
   "integ": {
    "folder": "20261103 Brace Homes",
@@ -822,6 +874,38 @@
      "ProRes 422 HQ",
      "30.1 GB",
      "Matches checksum list (Silverstack, 3 Nov)"
+    ],
+    [
+     "ok",
+     "B001_C003_1103.mov",
+     "B-Cam/Card 01",
+     "ProRes 422 HQ",
+     "10.8 GB",
+     "Every frame parsed"
+    ],
+    [
+     "list",
+     "A002_C004_1103KL.mov",
+     "A-Cam/Card 01",
+     "ProRes 422 HQ",
+     "21.4 GB",
+     "Matches checksum list (Silverstack, 3 Nov)"
+    ],
+    [
+     "ok",
+     "Interview_cam1_02.mxf",
+     "Interview/Cam 1",
+     "XAVC Intra",
+     "35.1 GB",
+     "Every frame parsed"
+    ],
+    [
+     "ok",
+     "A002_C003_1103KL.mov",
+     "A-Cam/Card 01",
+     "ProRes 422 HQ",
+     "17.7 GB",
+     "Every frame parsed"
     ]
    ],
    "current": [

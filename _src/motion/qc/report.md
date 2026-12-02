@@ -1,3 +1,44 @@
+## QC Report: new interface (104 px rail, queue, Integrity), 2026-12-02
+
+Renderer: seek(t) page + Playwright (Chromium) + ffmpeg, 30 fps, H.264 yuv420p CRF 24, VP9 WebM CRF 34 (README settings). No audio by design.
+
+| File | Size | Frames | Duration | Poster t |
+|---|---|---|---|---|
+| stowmap-hero (web cut, from 2.2 s) | 1920x1080 | 594 | 19.8 s | 9.3 |
+| stowmap-launch.mp4 (full cut) | 1920x1080 | 660 | 22.0 s | - |
+| stowmap-scan | 1000x1198 | 285 | 9.5 s | 6.8 |
+| stowmap-drill | 1200x994 | 270 | 9.0 s | 5.0 |
+| stowmap-collect | 1200x994 | 255 | 8.5 s | 3.4 |
+| stowmap-copy | 1200x994 | 378 | 12.6 s | 5.5 |
+| stowmap-duplicates | 1200x994 | 270 | 9.0 s | 7.95 |
+| stowmap-integrity (new) | 1200x994 | 420 | 14.0 s | 9.6 |
+| stowmap-queue (new) | 1200x994 | 360 | 12.0 s | 4.2 |
+
+Timestamps inspected
+- Rendered stills: copy 0.5, 4, 7.5, 10.5, 12.3, 12.5, 12.58; integrity 0.05, 2.9, 3.2, 4, 7.5, 9.4, 10.7, 12.4, 13.3; queue 0.5, 0.85-11.9 (16 boundary stills); dups 0.5, 4; hero 4, 9.3, 13, 17.5, 19.6, 21; scan 0.3, 4, 6.8; drill 2.5; collect 3.4.
+- From the encoded MP4s: `copy-boundaries.png`, `integrity-boundaries.png`, `queue-boundaries.png` (job added, page changes, finish, loop seam); 1 fps `contact-*.png` of every clip. ffprobe: sizes, frame counts and yuv420p as in the table.
+
+Issues found and fixes applied
+- Rail spec changed mid-job from the 66 px icon rail to the 104 px two-group rail; all scenes redrawn with it.
+- Tool pages: whole window on stage at 1.05x so the rail, page and 264 px queue column fit; Integrity at 1.15x (no queue column there).
+- Copy: queue column ended in a large void; two earlier finished jobs added at the top. Loop seam: finished rows now fade out and the opening queue fades back in (was a hard pop). Resting pointer moved off the Add to Queue button.
+- Queue: hard cut at the loop point replaced by a fade out and a fade in of the opening page; Dock bar hidden before the first job; Add to Queue changes back to Check Again once the queue is idle.
+- Integrity: results list left a void under three rows; added the "Where other copies are looked for" card from the design. Opened row clipped its last line (height raised). Restored name was truncated (column widened). Check Again pointer landed on the Queue button (target measured without the toggle). Loop seam showed 2% then 1%; the restarted run now holds its opening frame until the wrap. "1 hr 60 min" rounding fixed; queue ETAs read "about 1 hr 48 min left".
+
+Remaining concerns
+- Rail sub-item: the Duplicates tile cannot sit under the centre of the Disk Map tile and keep its label inside 104 px, so the 1 px joining line drops from the Disk Map button at the sub-tile's centre (x 28), not from the tile itself.
+- Copy setup, Duplicates result rows and the copy done list follow the design mocks (`design/`), which differ in detail from the SwiftUI views (for example the app's setup uses segmented pickers and checkboxes).
+- Copy loop: the opening state has a job already running, so its percent steps back at the seam under the column fade; the Start Copy / Add to Queue label changes there too.
+- Integrity results with the row closed (7.0-8.3 s, 11.6-13.4 s) still leave empty space at the bottom of the backups card.
+- Queue percent drops when a job is added (as the app computes it over all jobs); the added row is the visible cause.
+- WebM at CRF 34 is 10-35% larger than the MP4 for every clip (the 1.3 report used CRF 40/46 for that reason).
+- Clip time is compressed (an 836 GB check finishes in 8 s). Sample numbers only; Inter stands in for SF Pro. Not checked at phone width (390) in the page.
+
+Gate A and Gate B were not put to a person; the renders were requested in one unattended pass.
+Human approval: PENDING
+
+---
+
 ## QC Report: stowmap 1.3 update (copy, duplicates, hero, scan), 2026-11-17
 
 Renderer: seek(t) page + Playwright (Chromium) + ffmpeg, 30 fps, H.264 yuv420p (CRF 24) and VP9 WebM (CRF 40; copy at 46 so it stays smaller than its MP4). No audio by design.
