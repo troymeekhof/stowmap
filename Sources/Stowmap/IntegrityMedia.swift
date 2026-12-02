@@ -617,7 +617,7 @@ enum MediaCheck {
         // Optional: play every frame through macOS's decoders.
         if options.decode, keepGoing(), video != nil, unreadable == nil {
             progress.set(activity: "Decoding frames")
-            if let decodeProblem = decodeVideo(r.path, expected: video.map { max($0.sampleCount, $0.fragmentSamples) } ?? 0,
+            if let decodeProblem = decodeVideo(r.path, codec: video?.codec ?? "", expected: video.map { max($0.sampleCount, $0.fragmentSamples) } ?? 0,
                                                progress: progress, size: r.size, keepGoing: keepGoing) {
                 if decodeProblem.fatal { damaged = true }
                 problems.append(decodeProblem.text)
@@ -637,7 +637,29 @@ enum MediaCheck {
     }
 
     /// Decodes every video frame. Nil when playback reached the end cleanly.
-    private static func decodeVideo(_ path: String, expected: Int, progress: CheckProgress, size: Int64,
+    /// The decoder's own output format for a codec, so frames aren't converted after decoding.
+    private static func nativeFormat(_ codec: String, track: AVAssetTrack) -> OSType {
+        switch codec {
+        case "avc1", "avc3":
+            return kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        case "hvc1", "hev1", "dvh1", "dvhe":
+            // 10-bit HEVC decodes to 10-bit planes; 8-bit to 8-bit.
+            var bits = 8
+            if let desc = (track.formatDescriptions.first as CFTypeRef?).map({ $0 as! CMFormatDescription }),
+               let b = CMFormatDescriptionGetExtension(desc, extensionKey: kCMFormatDescriptionExtension_BitsPerComponent) as? Int {
+                bits = b
+            }
+            return bits > 8 ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        case "apch", "apcn", "apcs", "apco":
+            return kCVPixelFormatType_422YpCbCr16
+        case "ap4h", "ap4x":
+            return kCVPixelFormatType_4444AYpCbCr16
+        default:
+            return kCVPixelFormatType_32BGRA
+        }
+    }
+
+    private static func decodeVideo(_ path: String, codec: String, expected: Int, progress: CheckProgress, size: Int64,
                                     keepGoing: () -> Bool) -> (text: String, fatal: Bool)? {
         let asset = AVURLAsset(url: URL(fileURLWithPath: path))
         guard let track = asset.tracks(withMediaType: .video).first else { return nil }
@@ -645,7 +667,7 @@ enum MediaCheck {
             return ("macOS couldn't open it for playback.", true)
         }
         let out = AVAssetReaderTrackOutput(track: track, outputSettings: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferPixelFormatTypeKey as String: nativeFormat(codec, track: track),
         ])
         out.alwaysCopiesSampleData = false
         guard reader.canAdd(out) else { return ("macOS has no decoder for this format, so playback wasn't tested.", false) }

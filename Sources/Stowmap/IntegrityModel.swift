@@ -42,6 +42,12 @@ final class IntegrityModel: ObservableObject {
     private var rootName = ""
 
     var isBusy: Bool { phase == .running || hunting }
+
+    static let appleSilicon: Bool = {
+        var v: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        return sysctlbyname("hw.optional.arm64", &v, &size, nil, 0) == 0 && v == 1
+    }()
     var fraction: Double { snap.fraction }
     var problems: [IntegrityItem] { items.filter(\.isProblem) }
     var shown: [IntegrityItem] {
@@ -228,7 +234,13 @@ final class IntegrityModel: ObservableObject {
             else if activity.contains("unpack") || activity.contains("checking ") { what = "unpacking archives" }
             else { what = "checking file contents" }
             let more = st.workers > 1 ? " \(st.workers) files are being checked at once." : ""
-            limit = ("Limit right now: the processor, \(what). The drive is waiting on it, which is expected.\(more)", false)
+            if what == "decoding video frames" {
+                limit = (Self.appleSilicon
+                    ? "Limit right now: video decoding. H.264, HEVC and ProRes decode on this Mac's media engine, a separate chip from the GPU, so GPU meters stay near zero. The drive is waiting on the decoder, which is expected.\(more)"
+                    : "Limit right now: the processor, decoding video. Intel Macs decode ProRes and most other codecs on the processor. The drive is waiting on it, which is expected.\(more)", false)
+            } else {
+                limit = ("Limit right now: the processor, \(what). The drive is waiting on it, which is expected.\(more)", false)
+            }
         } else {
             limit = ("Reading and checking are evenly matched; neither is holding the other back.", false)
         }
