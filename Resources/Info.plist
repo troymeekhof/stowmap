@@ -12,16 +12,14 @@
 	<string>com.midjulymedia.stowmap</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
-	<key>NSHumanReadableCopyright</key>
-	<string>© 2026 Troy Meekhof, Grand Rapids Marketing Company</string>
 	<key>CFBundleName</key>
 	<string>Stowmap</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.6</string>
+	<string>1.6.1</string>
 	<key>CFBundleVersion</key>
-	<string>1.6</string>
+	<string>1.6.1</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>
@@ -34,6 +32,8 @@
 	<string>Stowmap measures the files in your Downloads folder to show what is using space.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 Troy Meekhof, Grand Rapids Marketing Company</string>
 	<key>NSNetworkVolumesUsageDescription</key>
 	<string>Stowmap measures the files on network drives to show what is using space.</string>
 	<key>NSRemovableVolumesUsageDescription</key>
