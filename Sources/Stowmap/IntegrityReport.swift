@@ -172,7 +172,7 @@ enum IntegrityReport {
         }
         let leftOut = items.count - rows.count
 
-        let colW: [CGFloat] = [150, 58, 42, 140, 50, cw - (150 + 58 + 42 + 140 + 50)]
+        let colW: [CGFloat] = [104, 54, 40, 214, 46, cw - (104 + 54 + 40 + 214 + 46)]
         var colX: [CGFloat] = []
         var cx = x0
         for w in colW { colX.append(cx); cx += w }
@@ -190,9 +190,13 @@ enum IntegrityReport {
             page.text(r.name, sys(7.5, .medium), Ink.text, x: colX[0], y: y, w: colW[0] - 4, truncate: .byTruncatingMiddle)
             page.text(r.start, digits(7.5), Ink.text, x: colX[1] + 4, y: y, w: colW[1] - 6)
             page.text(r.length, digits(7.5), Ink.text, x: colX[2] + 4, y: y, w: colW[2] - 6)
-            page.text(r.format, sys(7.5), r.formatMuted ? Ink.muted : Ink.text, x: colX[3] + 4, y: y, w: colW[3] - 6)
+            // A long format line is set a little smaller rather than losing its colour part at the end.
+            let fw = colW[3] - 6
+            let natural = page.width(r.format, sys(7.5))
+            let fsize: CGFloat = natural <= fw ? 7.5 : max(6, 7.5 * fw / natural)
+            page.text(r.format, sys(fsize), r.formatMuted ? Ink.muted : Ink.text, x: colX[3] + 4, y: y + (7.5 - fsize) / 2, w: fw)
             page.text(r.size, digits(7.5), Ink.text, x: colX[4] + 4, y: y, w: colW[4] - 6, align: .right)
-            page.text(r.result, sys(7.5, r.problem ? .semibold : .regular), r.problem ? Ink.bad : Ink.secondary,
+            page.text(r.result, sys(7, r.problem ? .semibold : .regular), r.problem ? Ink.bad : Ink.secondary,
                       x: colX[5] + 6, y: y, w: colW[5] - 6)
         }
         func footer(_ number: Int, of total: Int) {
@@ -394,6 +398,6 @@ enum IntegrityReport {
 
     /// "Every frame parsed" stays; long method names are trimmed for the table.
     private static func shortMethod(_ m: String) -> String {
-        m.count <= 26 ? m : String(m.prefix(25)) + "…"
+        m.count <= 18 ? m : String(m.prefix(17)) + "…"
     }
 }
