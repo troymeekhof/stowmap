@@ -3,6 +3,15 @@
   <channel>
     <title>Stowmap</title>
     <item>
+      <title>Version 1.6.1</title>
+      <pubDate>Wed, 02 Dec 2026 15:12:47 GMT</pubDate>
+      <sparkle:version>1.6.1</sparkle:version>
+      <sparkle:shortVersionString>1.6.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>New layout: the rail is grouped into Storage (Disk Map, with Duplicates under it) and File tools (Copy &amp; Verify, Integrity), with larger icons and names. One queue for copies, copy checks, integrity checks and duplicate searches; jobs on different drives run at the same time, and the Dock icon shows progress. Integrity: clearer results (what is wrong, where other copies were looked for, Replace with This Copy, Add a Backup Folder), Save What is Readable for damaged photos, faster full decoding, and fixes for false alarms on After Effects, Resolve and Premiere projects and on full-decode checks. Right-click any file for Show in Finder, Open, Quick Look and Copy Path. About panel added.</p>]]></description>
+      <enclosure url="https://github.com/troymeekhof/stowmap/releases/download/v1.6.1/Stowmap-1.6.1.zip" type="application/octet-stream" sparkle:edSignature="ISRITVwi3fQPe6VkSwIcw0EPWSH668btJ6i3/08KPO9kSrJU54YI+Yf5OIFIJIljMqdY/YrjfbEnwFliN7WPAQ==" length="5227013" />
+    </item>
+    <item>
       <title>Version 1.6</title>
       <pubDate>Tue, 01 Dec 2026 18:20:12 GMT</pubDate>
       <sparkle:version>1.6</sparkle:version>
