@@ -54,6 +54,7 @@ struct ProxiesView: View {
                 }
                 .frame(width: 330)
             }
+            PhotoJPEGSection()
             Group {
                 if let job = current {
                     ProxyJobView(job: job)

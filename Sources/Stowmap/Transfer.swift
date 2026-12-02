@@ -42,6 +42,7 @@ struct TransferOptions: Sendable, Codable {
     var report = false              // a PDF offload report (footage technicals) in each destination
     var namePrefix = ""             // added to the front of every copied file's name (e.g. "A001_"); empty = keep names
     var proxies = ProxySettings()   // Resolve-ready proxies made from the first destination once verified
+    @DefaultIfMissing var photos = PhotoSettings()   // JPEGs from raw photos, after the copy verifies (older presets lack it)
     var corruptForTest: String?     // self-test only: damage this file after copying, before verifying
 }
 

@@ -362,6 +362,7 @@ private struct CopySetupView: View {
                     }
                     .toggleStyle(.checkbox).font(.system(size: 12))
                     ProxyOptionRow()
+                    PhotoOptionRow()
                     CopyExtraOptions()
                     if transfer.conflict == .replace {
                         Label("Replace overwrites files that are already in the destination.", systemImage: "exclamationmark.triangle.fill")
@@ -1238,6 +1239,8 @@ private struct JobDetail: View {
     var body: some View {
         if job.kind == .proxies {
             ProxyJobView(job: job)
+        } else if job.kind == .photos {
+            PhotoJobView(job: job)
         } else if job.state == .running, let run = transfer.runs[job.id] {
             if job.kind == .copy { CopyRunningView(run: run) } else { CheckRunningView(run: run, job: job) }
         } else if job.kind == .copy, job.result != nil, job.isFinished {
@@ -1408,7 +1411,7 @@ struct QueueColumn: View {
             switch job.kind {
             case .integrity: model.pane = .integrity
             case .duplicates: model.pane = .duplicates
-            case .copy, .check, .proxies:
+            case .copy, .check, .proxies, .photos:
                 transfer.inspectID = job.id
                 model.pane = .copy
             }
@@ -1425,6 +1428,7 @@ struct QueueColumn: View {
             case .integrity: return "checkmark.shield.fill"
             case .duplicates: return "doc.on.doc.fill"
             case .proxies: return "film"
+            case .photos: return "camera.aperture"
             }
         case .done: return "checkmark.circle.fill"
         case .attention: return "exclamationmark.triangle.fill"

@@ -47,6 +47,11 @@ Stowmap checks for a new version once a day. Gear menu → **Check for Updates�
   `Proxy` folder beside each clip with the same name, timecode, length and audio channels, so Resolve links
   them on import. Run them after a verified copy or on any folder. Camera raw (BRAW, R3D, ARRIRAW) is left
   alone; Resolve plays it natively.
+- **JPEGs from raw photos.** On the Proxies screen, or ticked in Copy & Verify: each raw photo (DNG and Apple
+  ProRAW, CR2/CR3, NEF, ARW, RAF, ORF, RW2, PEF, SRW, 3FR, IIQ and more) is developed with macOS's own raw engine
+  and the camera's defaults, at full size, 4K or 2K, in sRGB or Display P3, and saved in a `JPEG` folder beside
+  it (or a folder you choose) with its EXIF, GPS and IPTC. Never overwrites; cameras macOS can't decode yet are
+  noted; CinemaDNG clips are skipped.
 - **Offload presets.** Save destinations, folder naming (`{date}`, `{card}`, `{n}` reel numbers) and copy
   settings as a preset. When a matching camera card is plugged in, Stowmap offers the preset, or starts it on
   its own. With Eject when verified, the card is ejected only after every file is verified on every
@@ -104,6 +109,9 @@ Sources/Stowmap/OffloadReport*.swift  offload report: footage technicals + PDF d
 Sources/Stowmap/NamePrefix.swift      file name prefix applied by the copy engine
 Sources/Stowmap/Proxies.swift         Resolve proxy encoder (AVAssetReader/Writer, timecode track)
 Sources/Stowmap/ProxyQueue.swift      proxy jobs in the copy queue
+Sources/Stowmap/RawPhotos.swift       JPEGs from raw photos (CIRAWFilter, metadata copy, never-overwrite naming)
+Sources/Stowmap/PhotoQueue.swift      JPEG jobs in the copy queue
+Sources/Stowmap/Views/PhotoViews.swift  JPEG card on the Proxies screen, copy-form row, job view
 Sources/Stowmap/Presets.swift         offload presets, folder templates, preset store
 Sources/Stowmap/CardDetect.swift      camera card recognition from folder layout
 Sources/Stowmap/OffloadAutomation.swift  card mounted → offer/start preset → eject when verified
