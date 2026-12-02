@@ -3,6 +3,15 @@
   <channel>
     <title>Stowmap</title>
     <item>
+      <title>Version 1.9</title>
+      <pubDate>Wed, 02 Dec 2026 20:41:03 GMT</pubDate>
+      <sparkle:version>1.9</sparkle:version>
+      <sparkle:shortVersionString>1.9</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Card memory: plug in a card and Stowmap tells you if it&#x27;s safe to format, or how many new clips it has since the last offload, after checking the copies are still on your drives. Offload New Files copies only what&#x27;s new. Camera settings in the reports: camera, serial, ISO or EI, shutter, white balance, lens, focal length, iris, reel, scene and take, from Sony, Canon, Panasonic, ARRI, Blackmagic, RED clip names, iPhone, DJI and photo data. Contact sheets show log footage with a Rec.709 look, as shot, or through your own LUT. Dailies: H.264 review copies with the look, clip name and running timecode burned in, saved where your Drive or Dropbox app can upload them. JPEGs from raw photos: DNG, CR3, ARW, NEF, RAF and more, saved in a JPEG folder beside each raw. Proxies, Dailies and JPEGs share one screen. LUT files saved on Windows now load.</p>]]></description>
+      <enclosure url="https://github.com/troymeekhof/stowmap/releases/download/v1.9/Stowmap-1.9.zip" type="application/octet-stream" sparkle:edSignature="Jt+jclRPbX87PUsO2ayCKSDHACAyfSeoU4MfnrP7/Y8knky48kGSU0q5AHE6QsX0HqPapY38GgCvjgb92XX0Cg==" length="7878844" />
+    </item>
+    <item>
       <title>Version 1.8</title>
       <pubDate>Wed, 02 Dec 2026 19:33:55 GMT</pubDate>
       <sparkle:version>1.8</sparkle:version>
