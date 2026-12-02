@@ -181,6 +181,43 @@ def results_state():
                src(f'<div class="vic" style="color:rgba(255,255,255,.7)">{icon("file-text")}</div>', "Brace Homes 3 Nov.mhl", "Silverstack checksum list  ·  02_CLIENTS", "Checked 512 files against it") + '</div>')
     return tool_head("Integrity", "Finished  ·  1,284 files in 2 hr 21 min  ·  3 need attention", ctl) + summary + lst + backups
 
+def row_state():
+    """One damaged row opened, written for someone who has never heard of a checksum."""
+    C = [("1,198", "Good", "Every frame parsed or matched", "check-circle", G),
+         ("83", "Read only", "No format check for this type", "eye", "rgba(255,255,255,.75)"),
+         ("1", "Suspect", "Plays, but may be cut short", "warning", A),
+         ("2", "Damaged", "Needs a clean copy", "x-circle", R)]
+    summary = '<div class="card isum">' + "".join(
+        f'<div class="icnt"><span class="ci" style="color:{c}">{icon(ic)}</span><div class="cl1"><b>{n}</b><span style="color:{c}">{l}</span></div><small>{s}</small></div>'
+        for n, l, s, ic, c in C) + '</div>'
+    def card(tone, ic, col, head, drive, path, detail, buttons):
+        return (f'<div class="pc {tone}"><span class="ks" style="color:{col}">{icon(ic)}</span>'
+                f'<div class="pcm"><div class="pch" style="color:{col}">{head}</div>{loc(drive, path)}<div class="pcd">{detail}</div></div>'
+                f'<div class="pcb">{buttons}</div></div>')
+    finder = f'<button class="quiet">{icon("magnifying-glass")}Show in Finder</button>'
+    good = card("good", "check-circle", G, "Good copy — use this one", "Cold Storage", "/2026/Brace Homes/A003_C004_1103QH.mov",
+                "Passes every check. Differs from the damaged file only where it is damaged (1 place, 48 MB).",
+                f'<button class="glow sm">{icon("arrow-clockwise")}Replace with This Copy</button>' + finder)
+    bad = card("bad", "x-circle", R, "Also damaged", "LaCie 5TB Shuttle", "/Brace Homes/A-Cam/Card 02/A003_C004_1103QH.mov",
+               "Frames 2,114–2,160 are zeros here too.", finder)
+    body = ('<div class="rx">'
+            '<div class="rsec"><div class="rlab">What’s wrong</div>'
+            '<div class="rsent">Frames 2,114–2,160 are zeros, the first at 1:28 (1.4 GB in).</div>'
+            '<div class="rq">Checked by parsing every frame.</div></div>'
+            '<div class="rsec"><div class="rlab">Other copies of this file</div>'
+            '<div class="rexp">Stowmap looked for files with the same name on Macintosh HD, LaCie 5TB Shuttle and Cold Storage, '
+            'checked each one the same way, and compared it with this file.</div>'
+            f'{good}{bad}'
+            '<div class="rnote">Replace with This Copy puts the good copy where the damaged file was and keeps the damaged one beside it as '
+            '<span class="nw">“A003_C004_1103QH (damaged).mov”</span>. Resolve and Premiere keep their links.</div></div>'
+            f'<div class="rfoot"><button class="quiet">{icon("folder-plus")}Add a Backup Folder…</button>'
+            '<span>Have another copy somewhere else? Add its folder and Stowmap checks it too.</span></div></div>')
+    first = f'<div class="xrow">{frow(*BAD1, "47 frames are zeros", "open")}{body}</div>'
+    rows = first + frow(*BAD2, V_BAD2) + frow(*SUS1, V_SUS1)
+    lst = (f'<div class="card ilist res rowv"><div class="ltitle"><span>Files</span><span class="grow"></span>{seg(["Problems <em>3</em>", "All <em>1,284</em>"], 0)}</div>{rows}</div>')
+    ctl = (f'<button class="quiet">{icon("export")}Export Report</button><button class="glow sm">{icon("arrow-clockwise")}Check Again</button>')
+    return tool_head("Integrity", "Finished  ·  1,284 files in 2 hr 21 min  ·  3 need attention", ctl) + summary + lst
+
 EXTRA = """
 .win{position:relative}
 .rail{width:66px;flex:none;background:rgba(0,0,0,.30);border-right:1px solid rgba(255,255,255,.06);display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:46px;position:relative}
@@ -261,10 +298,31 @@ EXTRA = """
 .cmain .loc small{font-size:11.5px;color:rgba(255,255,255,.7)}
 .cand .cv{font-size:11.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .xn{font-size:11px;line-height:1.45;color:rgba(255,255,255,.5);margin-top:10px}
+.rowv{flex:1}
+.rx{padding:2px 16px 14px 36px;display:flex;flex-direction:column;gap:14px}
+.rsec{display:flex;flex-direction:column}
+.rlab{font-size:11.5px;font-weight:600;color:rgba(255,255,255,.55);margin-bottom:5px}
+.rsent{font-size:14px;font-weight:500;line-height:1.35;color:#fff;font-variant-numeric:tabular-nums}
+.rq{font-size:11.5px;line-height:1.35;color:rgba(255,255,255,.45);margin-top:4px}
+.rexp{font-size:12.5px;line-height:1.45;color:rgba(255,255,255,.75);max-width:720px;margin-bottom:10px}
+.pc{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;column-gap:12px;padding:12px 12px 12px 14px;border-radius:10px}
+.pc+.pc{margin-top:8px}
+.pc>.ks{align-self:start;margin-top:1px}
+.pc .ks .i{width:16px;height:16px}
+.pc.good{background:rgba(89,230,153,.08);box-shadow:inset 0 0 0 1px rgba(89,230,153,.24)}
+.pc.bad{background:rgba(255,102,102,.06);box-shadow:inset 0 0 0 1px rgba(255,102,102,.18)}
+.pcm{display:flex;flex-direction:column;gap:6px;min-width:0}
+.pch{font-size:14px;font-weight:600;line-height:1.3}
+.pcm .loc small{font-size:11.5px;color:rgba(255,255,255,.6)}
+.pcd{font-size:12.5px;line-height:1.4;color:rgba(255,255,255,.82)}
+.pcb{display:flex;align-items:center;gap:8px}
+.rnote{font-size:11.5px;line-height:1.45;color:rgba(255,255,255,.5);margin-top:10px;max-width:760px}
+.rnote .nw{white-space:nowrap}
+.rfoot{display:flex;align-items:center;gap:12px;padding-top:12px;box-shadow:0 -1px 0 rgba(255,255,255,.07);font-size:12px;color:rgba(255,255,255,.6)}
 """
 
 CSS = open(os.path.join(ROOT, "interface.css")).read() + EXTRA
-STATES = {"running": (running_state, .38), "results": (results_state, None)}
+STATES = {"running": (running_state, .38), "results": (results_state, None), "row": (row_state, None)}
 pages = "".join(f'<section class="win" data-s="{k}">{rail(b)}<main class="main">{fn()}</main></section>' for k, (fn, b) in STATES.items())
 doc = f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Stowmap Integrity design</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>{CSS}</style></head><body>
