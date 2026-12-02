@@ -162,11 +162,18 @@ extension OffloadReport {
 
     static func plural(_ n: Int, _ one: String, _ many: String) -> String { "\(Fmt.count(n)) \(n == 1 ? one : many)" }
 
-    /// "HEVC 10-bit", "ProRes 422 HQ 10-bit".
-    static func codecText(_ c: Clip) -> String? {
+    /// "HEVC 10-bit 4:2:2", "ProRes 422 HQ 10-bit". The chroma is left out when the codec name already says it,
+    /// and in the table also when it is the everyday 4:2:0.
+    static func codecText(_ c: Clip, table: Bool = false) -> String? {
         guard let codec = c.codec else { return nil }
-        if c.kind == .video, let b = c.bits { return "\(codec) \(b)-bit" }
-        return codec
+        guard c.kind == .video else { return codec }
+        var s = codec
+        if let b = c.bits { s += " \(b)-bit" }
+        if let ch = c.colorInfo.chroma, !codec.contains("422"), !codec.contains("4444"), !codec.contains("RAW"),
+           !(table && ch == "4:2:0") {
+            s += " " + ch
+        }
+        return s
     }
 
     static func audioText(_ c: Clip) -> String {
@@ -177,17 +184,22 @@ extension OffloadReport {
         return parts.joined(separator: " · ")
     }
 
-    /// Compact technicals for the table and contact sheet.
+    /// Compact technicals for the table and contact sheet, colour last:
+    /// "HEVC 10-bit 4:2:2 · 3840×2160 · 23.976p · S-Log3 / S-Gamut3.Cine".
     static func formatCell(_ c: Clip) -> (String, Bool) {
+        if !c.readable, let raw = c.colorInfo.raw ?? ColorInfo.rawLabel(ext: c.container) {
+            return ("Camera raw (\(raw)) · colour is set in grading", true)
+        }
         if !c.readable { return ("\(c.container) · \(c.note ?? "Not readable by macOS")", true) }
         if !c.analyzed { return ("\(c.container) · not analyzed", true) }
         if let note = c.note { return ("\(c.container) · \(note)", true) }
         var parts: [String] = []
         switch c.kind {
         case .video:
-            if let t = codecText(c) { parts.append(t) }
+            if let t = codecText(c, table: true) { parts.append(t) }
             if c.width > 0 { parts.append("\(c.width)×\(c.height)") }
             if let f = c.fps { parts.append(fpsText(f) + "p") }
+            if let col = c.colorInfo.label ?? c.color { parts.append(col) }
         case .still:
             if let t = codecText(c) { parts.append(t) }
             if c.width > 0 { parts.append("\(c.width)×\(c.height)") }
@@ -200,7 +212,7 @@ extension OffloadReport {
     }
 
     private static func shortHash(_ h: String) -> String {
-        h.count <= 20 ? h : "\(h.prefix(9))…\(h.suffix(9))"
+        h.count <= 12 ? h : "\(h.prefix(5))…\(h.suffix(5))"
     }
 
     private static func problemText(_ s: FileState) -> String {
@@ -222,7 +234,9 @@ extension OffloadReport {
             if let t = codecText(c) { parts.append(t) }
             if c.width > 0 { parts.append("\(c.width)×\(c.height)") }
             if let f = c.fps { parts.append(fpsText(f) + " fps") }
-            if let col = c.color { parts.append(col) }
+            if let col = c.colorInfo.label ?? c.color { parts.append(col) }
+            if let m = c.colorInfo.matrixNote { parts.append(m) }
+            if c.colorInfo.fullRange == true { parts.append("full range") }
             let key = parts.joined(separator: " · ")
             if let i = groups.firstIndex(where: { $0.key == key }) {
                 groups[i].count += 1
@@ -241,6 +255,9 @@ extension OffloadReport {
         if groups.count > 4 {
             lines.append("\(plural(groups.dropFirst(4).reduce(0) { $0 + $1.count }, "more clip", "more clips")) in other formats")
         }
+        // What the colour means goes under the formats; with no readable video it follows the files macOS can't open.
+        let colour = colorLines(clips)
+        if !groups.isEmpty { lines += colour }
 
         let stills = clips.filter { $0.kind == .still && $0.readable && $0.analyzed }
         if !stills.isEmpty {
@@ -269,9 +286,51 @@ extension OffloadReport {
             let exts = Array(Set(unreadable.map(\.container))).sorted().joined(separator: ", ")
             lines.append("\(plural(unreadable.count, "file", "files")) macOS can't open (\(exts)); listed with size and checksum")
         }
+        if groups.isEmpty { lines += colour }
         let skipped = clips.filter { !$0.analyzed || $0.note == "Took too long to read" }
         if !skipped.isEmpty {
             lines.append("\(plural(skipped.count, "clip was", "clips were")) not analyzed, to keep the report quick")
+        }
+        return lines
+    }
+
+    /// Plain lines on what the colour means for grading: log, HDR, camera raw. At most one of each.
+    static func colorLines(_ clips: [Clip]) -> [String] {
+        var lines: [String] = []
+        func byCount(_ labels: [String]) -> [String] {
+            var n: [String: Int] = [:]
+            var order: [String] = []
+            for l in labels {
+                if n[l] == nil { order.append(l) }
+                n[l, default: 0] += 1
+            }
+            let ranked: [(name: String, count: Int, first: Int)] = order.enumerated().map { (name: $0.element, count: n[$0.element] ?? 0, first: $0.offset) }
+            return ranked.sorted { $0.count != $1.count ? $0.count > $1.count : $0.first < $1.first }.map(\.name)
+        }
+        func list(_ names: [String]) -> String {
+            names.count <= 1 ? names.joined() : names.dropLast().joined(separator: ", ") + " and " + (names.last ?? "")
+        }
+        let videos = clips.filter { $0.kind == .video && $0.readable && $0.analyzed && $0.note == nil }
+
+        let logs = byCount(videos.filter { $0.colorInfo.isLog }.compactMap { $0.colorInfo.label })
+        if logs.count == 1 {
+            lines.append("Shot in \(logs[0]): needs a log-to-Rec.709 transform in grading.")
+        } else if logs.count > 1 {
+            lines.append("Shot in \(list(Array(logs.prefix(3)))): each needs a log-to-Rec.709 transform in grading.")
+        }
+
+        let hdr = byCount(videos.filter { $0.colorInfo.isHDR }.compactMap { $0.colorInfo.transfer })
+        if hdr.count == 1 {
+            lines.append("\(hdr[0]): an HDR picture. A Rec.709 delivery needs a conversion.")
+        } else if hdr.count > 1 {
+            lines.append("\(list(hdr)): HDR pictures. A Rec.709 delivery needs a conversion.")
+        }
+
+        let raws = byCount(clips.filter { $0.kind == .video }.compactMap { c -> String? in
+            c.colorInfo.raw ?? ColorInfo.rawLabel(ext: c.container)
+        })
+        if !raws.isEmpty {
+            lines.append("Camera raw (\(raws.prefix(3).joined(separator: ", "))): colour and gamma are set in grading, not in camera.")
         }
         return lines
     }
@@ -330,7 +389,8 @@ extension OffloadReport {
         let leftOut = (clips.isEmpty ? files.count : clips.count) - rows.count
 
         // Table columns: name, start, length, format, size, checksum.
-        let colW: [CGFloat] = [132, 58, 42, 150, 54, cw - (132 + 58 + 42 + 150 + 54)]
+        // The format column is wide enough for codec, size, rate and colour ("… · S-Log3 / S-Gamut3.Cine").
+        let colW: [CGFloat] = [104, 54, 40, 230, 46, cw - (104 + 54 + 40 + 230 + 46)]
         var colX: [CGFloat] = []
         var cx = x0
         for w in colW { colX.append(cx); cx += w }
@@ -348,7 +408,11 @@ extension OffloadReport {
             page.text(r.name, sys(7.5, .medium), Ink.text, x: colX[0], y: y, w: colW[0] - 4, truncate: .byTruncatingMiddle)
             page.text(r.start, digits(7.5), Ink.text, x: colX[1] + 4, y: y, w: colW[1] - 6)
             page.text(r.length, digits(7.5), Ink.text, x: colX[2] + 4, y: y, w: colW[2] - 6)
-            page.text(r.format, sys(7.5), r.formatMuted ? Ink.muted : Ink.text, x: colX[3] + 4, y: y, w: colW[3] - 6)
+            // A long format line is set a little smaller rather than losing its colour part at the end.
+            let fw = colW[3] - 6
+            let natural = page.width(r.format, sys(7))
+            let fsize: CGFloat = natural > fw ? max(6, 7 * fw / natural) : 7
+            page.text(r.format, sys(fsize), r.formatMuted ? Ink.muted : Ink.text, x: colX[3] + 4, y: y + (7 - fsize) / 2 + 0.4, w: fw)
             page.text(r.size, digits(7.5), Ink.text, x: colX[4] + 4, y: y, w: colW[4] - 6, align: .right)
             page.text(r.hash, mono, Ink.secondary, x: colX[5] + 6, y: y + 0.6, w: colW[5] - 6, truncate: .byTruncatingMiddle)
         }
@@ -480,10 +544,10 @@ extension OffloadReport {
         if !lines.isEmpty {
             page.text("Footage", sys(8, .medium), Ink.muted, x: x0, y: y, w: cw)
             y += 14
-            for (k, line) in lines.prefix(7).enumerated() {
+            for (k, line) in lines.prefix(9).enumerated() {
                 let aside = line.contains("macOS") || line.contains("analyzed")
                 let f = k == 0 ? sys(12.5, .semibold) : sys(10, aside ? .regular : .medium)
-                y += page.text(line, f, aside ? Ink.secondary : Ink.text, x: x0, y: y, w: cw) + 3
+                y += page.text(line, f, aside ? Ink.secondary : Ink.text, x: x0, y: y, w: cw, lines: 2) + 3
             }
             var cameras: [String: Int] = [:]
             for c in clips { if let cam = c.camera, !cam.isEmpty { cameras[cam, default: 0] += 1 } }

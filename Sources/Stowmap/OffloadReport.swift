@@ -45,7 +45,8 @@ enum OffloadReport {
         var sampleRate: Double = 0
         var audioBits = 0
         var dataRate: Double?          // bits per second
-        var color: String?
+        var color: String?             // compact colour label, e.g. "S-Log3 / S-Gamut3.Cine"
+        var colorInfo = ColorInfo()
         var camera: String?
         var thumb: CGImage?
 
@@ -53,9 +54,9 @@ enum OffloadReport {
     }
 
     static let videoExts: Set<String> = ["mov", "mp4", "m4v", "mxf", "avi", "mts", "m2ts", "mkv", "3gp", "insv",
-                                         "mpg", "mpeg", "braw", "r3d", "crm", "nev", "ari"]
+                                         "mpg", "mpeg", "braw", "r3d", "crm", "nev", "ari", "arx"]
     /// Camera raw video that macOS has no reader for; listed without opening it.
-    static let opaqueExts: Set<String> = ["braw", "r3d", "crm", "nev", "ari"]
+    static let opaqueExts: Set<String> = ["braw", "r3d", "crm", "nev", "ari", "arx"]
     static let stillExts: Set<String> = ["jpg", "jpeg", "heic", "heif", "png", "tif", "tiff", "dng", "arw", "cr2",
                                          "cr3", "nef", "nrw", "raf", "orf", "rw2", "srw", "pef", "gpr"]
     static let audioExts: Set<String> = ["wav", "bwf", "aif", "aiff", "mp3", "m4a", "aac", "caf", "flac"]
@@ -233,10 +234,12 @@ enum OffloadReport {
             if opaqueExts.contains(ext) {
                 c.readable = false
                 c.note = "Camera raw; not readable by macOS"
+                c.colorInfo.raw = ColorInfo.rawLabel(ext: ext)
             } else {
                 readMovie(&c, url: url, thumbnail: thumbnail)
             }
             if c.kind == .video { readSonyXML(&c, path: path) }
+            if c.kind == .video { c.color = c.colorInfo.label }
         }
         return c
     }
@@ -294,8 +297,22 @@ enum OffloadReport {
             if let fd = formatDescription(v) {
                 let code = fourCC(CMFormatDescriptionGetMediaSubType(fd))
                 c.codec = codecName(code)
-                c.bits = bitDepth(fd, code: code)
-                c.color = colorName(fd)
+                var info = colorInfo(fd, code: code)
+                var parsedBits: Int?
+                if let d = sampleAtom(fd, "hvcC"), let p = ColorInfo.hvcC([UInt8](d)) {
+                    info.chroma = ColorInfo.chromaName(p.chroma)
+                    parsedBits = p.bits
+                } else if let d = sampleAtom(fd, "avcC"), let p = ColorInfo.avcC([UInt8](d)) {
+                    info.chroma = ColorInfo.chromaName(p.chroma)
+                    parsedBits = p.bits
+                }
+                c.bits = bitDepth(fd, code: code, parsed: parsedBits)
+                // A camera that names its gamma or gamut in the movie's metadata knows better than the stream tags.
+                let meta = ColorInfo.fromMetadata(metadataPairs(asset))
+                if let t = meta.transfer { info.transfer = t }
+                if let g = meta.gamut { info.gamut = g }
+                if info.raw != nil { info = ColorInfo(raw: info.raw) }   // raw has no picture colour yet
+                c.colorInfo = info
             }
             if !(seconds.isFinite && seconds > 0) { seconds = v.timeRange.duration.seconds }
         } else if c.kind == .video {
@@ -330,10 +347,11 @@ enum OffloadReport {
         }
     }
 
-    private static func bitDepth(_ fd: CMFormatDescription, code: String) -> Int? {
+    private static func bitDepth(_ fd: CMFormatDescription, code: String, parsed: Int?) -> Int? {
         if let b = CMFormatDescriptionGetExtension(fd, extensionKey: kCMFormatDescriptionExtension_BitsPerComponent) as? Int, b > 0 {
             return b
         }
+        if let parsed { return parsed }
         switch code {
         case "apch", "apcn", "apcs", "apco": return 10
         case "ap4h", "ap4x": return 12
@@ -342,16 +360,41 @@ enum OffloadReport {
         }
     }
 
-    private static func colorName(_ fd: CMFormatDescription) -> String? {
-        let transfer = CMFormatDescriptionGetExtension(fd, extensionKey: kCMFormatDescriptionExtension_TransferFunction) as? String ?? ""
-        let primaries = CMFormatDescriptionGetExtension(fd, extensionKey: kCMFormatDescriptionExtension_ColorPrimaries) as? String ?? ""
-        if transfer.contains("HLG") { return "HLG" }
-        if transfer.contains("2084") || transfer.contains("PQ") { return "PQ" }
-        if transfer.lowercased().contains("log") { return transfer.contains("Apple") ? "Apple Log" : "Log" }
-        if primaries.contains("2020") { return "Rec.2020" }
-        if primaries.contains("P3") { return "P3" }
-        if transfer.contains("709") || primaries.contains("709") { return "Rec.709" }
+    /// Colour tags from the stream's format description (primaries, transfer, matrix, range).
+    private static func colorInfo(_ fd: CMFormatDescription, code: String) -> ColorInfo {
+        func ext(_ key: CFString) -> CFPropertyList? { CMFormatDescriptionGetExtension(fd, extensionKey: key) }
+        let gamma = (ext(kCMFormatDescriptionExtension_GammaLevel) as? NSNumber)?.doubleValue
+        let full = (ext(kCMFormatDescriptionExtension_FullRangeVideo) as? NSNumber)?.boolValue
+        var info = ColorInfo.describe(primaries: ext(kCMFormatDescriptionExtension_ColorPrimaries) as? String,
+                                      transfer: ext(kCMFormatDescriptionExtension_TransferFunction) as? String,
+                                      matrix: ext(kCMFormatDescriptionExtension_YCbCrMatrix) as? String,
+                                      gammaLevel: gamma, fullRange: full)
+        info.chroma = ColorInfo.chroma(fourCC: code)
+        info.raw = ColorInfo.rawLabel(fourCC: code)
+        return info
+    }
+
+    /// One of the codec configuration boxes ("avcC", "hvcC") the sample description carries.
+    private static func sampleAtom(_ fd: CMFormatDescription, _ name: String) -> Data? {
+        guard let atoms = CMFormatDescriptionGetExtension(fd, extensionKey: kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms)
+                as? [String: Any] else { return nil }
+        if let d = atoms[name] as? Data { return d }
+        if let list = atoms[name] as? [Data] { return list.first }
         return nil
+    }
+
+    /// Short text metadata in the movie (QuickTime keys, user data), as key and value.
+    private static func metadataPairs(_ asset: AVAsset) -> [(key: String, value: String)] {
+        var out: [(key: String, value: String)] = []
+        for format in asset.availableMetadataFormats {
+            for item in asset.metadata(forFormat: format) {
+                guard let value = item.stringValue, !value.isEmpty, value.count <= 120 else { continue }
+                let key = item.identifier?.rawValue ?? item.key.map { "\($0)" } ?? ""
+                if !key.isEmpty { out.append((key: key, value: value)) }
+                if out.count > 200 { return out }
+            }
+        }
+        return out
     }
 
     /// Self-test hook: the start timecode of a movie file.
@@ -399,14 +442,12 @@ enum OffloadReport {
         }
         guard let xml = text else { return }
         if c.camera == nil, let model = firstMatch(#"<Device[^>]*modelName="([^"]+)""#, in: xml) { c.camera = model }
-        if let gamma = firstMatch(#"name="CaptureGammaEquation"\s+value="([^"]+)""#, in: xml) {
-            let g = gamma.lowercased()
-            if g.contains("s-log3") || g.contains("slog3") { c.color = "S-Log3" }
-            else if g.contains("s-log2") || g.contains("slog2") { c.color = "S-Log2" }
-            else if g.contains("hlg") { c.color = "HLG" }
-            else if g.contains("cinetone") { c.color = "S-Cinetone" }
-            else if g.contains("709") { c.color = "Rec.709" }
-        }
+        // The camera's own record of gamma and gamut beats the stream tags (Sony tags S-Log3 clips as Rec.709).
+        let sony = ColorInfo.sony(xml)
+        if let t = sony.transfer { c.colorInfo.transfer = t }
+        if let g = sony.gamut { c.colorInfo.gamut = g }
+        if let p = sony.primaries { c.colorInfo.primaries = p }
+        if let m = sony.matrix { c.colorInfo.matrix = m }
         // value="FFSSMMHH": frames, seconds, minutes, hours, two digits each.
         if c.timecode == nil, let v = firstMatch(#"<LtcChange[^>]*frameCount="0"[^>]*value="([0-9A-Fa-f]{8})""#, in: xml) {
             let digits = Array(v)
@@ -419,7 +460,7 @@ enum OffloadReport {
         }
     }
 
-    private static func firstMatch(_ pattern: String, in text: String) -> String? {
+    static func firstMatch(_ pattern: String, in text: String) -> String? {
         guard let re = try? NSRegularExpression(pattern: pattern, options: []),
               let m = re.firstMatch(in: text, options: [], range: NSRange(text.startIndex..., in: text)),
               m.numberOfRanges > 1, let r = Range(m.range(at: 1), in: text) else { return nil }
@@ -466,5 +507,252 @@ enum OffloadReport {
               let jpeg = CGImage(jpegDataProviderSource: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
         else { return image }
         return jpeg
+    }
+}
+
+// MARK: - Colour
+
+extension OffloadReport {
+    /// What a clip says about its picture: primaries, transfer (gamma or log curve), matrix, range, chroma,
+    /// the camera's gamut and whether it is camera raw. Only what the file or the camera's sidecar states;
+    /// nothing is guessed from names or looks. Pure string and number logic, so the self-test can call it.
+    struct ColorInfo: Equatable {
+        var primaries: String?      // Rec.709, Rec.2020, P3, DCI-P3, Rec.601
+        var transfer: String?       // Rec.709, sRGB, HLG, PQ, Linear, Gamma 2.2, or a camera log (S-Log3…)
+        var matrix: String?         // YCbCr matrix: Rec.709, Rec.601, Rec.2020
+        var gamut: String?          // camera gamut, e.g. S-Gamut3.Cine
+        var fullRange: Bool?
+        var chroma: String?         // 4:2:0, 4:2:2, 4:4:4
+        var raw: String?            // BRAW, R3D, ARRIRAW, ProRes RAW…
+
+        static let logCurves: Set<String> = ["S-Log", "S-Log2", "S-Log3", "Apple Log", "C-Log", "C-Log2", "C-Log3", "V-Log",
+                                             "N-Log", "F-Log", "F-Log2", "LogC3", "LogC4", "D-Log", "D-Log M",
+                                             "BMD Film", "BMD Film Gen5", "RED Log3G10"]
+
+        var isLog: Bool { transfer.map { Self.logCurves.contains($0) } ?? false }
+        var isHDR: Bool { transfer == "HLG" || transfer == "PQ" }
+        var isEmpty: Bool { self == ColorInfo() }
+
+        /// Compact label: "S-Log3 / S-Gamut3.Cine", "HLG / Rec.2020", "Rec.709". Nil for raw or when nothing is known.
+        var label: String? {
+            if raw != nil { return nil }
+            let p = gamut ?? primaries
+            guard let t = transfer else { return p }
+            guard let p else { return t }
+            if t == p || (t == "sRGB" && p == "Rec.709") { return t }
+            return "\(t) / \(p)"
+        }
+
+        /// The matrix, only when it isn't the usual one for the primaries ("Rec.601 matrix").
+        var matrixNote: String? {
+            guard let m = matrix, gamut == nil, let p = primaries else { return nil }
+            let usual: String
+            switch p {
+            case "Rec.2020": usual = "Rec.2020"
+            case "Rec.601": usual = "Rec.601"
+            default: usual = "Rec.709"
+            }
+            return m == usual ? nil : "\(m) matrix"
+        }
+
+        /// Lowercase letters and digits only: "S-Gamut3.Cine" and "s-gamut3-cine" both become "sgamut3cine".
+        static func squash(_ s: String) -> String {
+            var out = ""
+            for u in s.lowercased().unicodeScalars where u.isASCII && CharacterSet.alphanumerics.contains(u) {
+                out.unicodeScalars.append(u)
+            }
+            return out
+        }
+
+        /// Builds the colour from CoreMedia's format description values (kCMFormatDescriptionColorPrimaries_…).
+        static func describe(primaries: String?, transfer: String?, matrix: String?,
+                             gammaLevel: Double? = nil, fullRange: Bool? = nil) -> ColorInfo {
+            var c = ColorInfo()
+            c.primaries = primaries.flatMap(primariesName)
+            c.transfer = transfer.flatMap { transferName($0, gammaLevel: gammaLevel) }
+            c.matrix = matrix.flatMap(matrixName)
+            c.fullRange = fullRange
+            return c
+        }
+
+        static func primariesName(_ s: String) -> String? {
+            let k = squash(s)
+            if k.contains("709") { return "Rec.709" }
+            if k.contains("2020") || k.contains("2100") { return "Rec.2020" }
+            if k.contains("dcip3") { return "DCI-P3" }
+            if k.contains("p3") { return "P3" }
+            if k.contains("601") || k.contains("ebu3213") || k == "smptec" || k.contains("170m") { return "Rec.601" }
+            return nil
+        }
+
+        static func matrixName(_ s: String) -> String? {
+            let k = squash(s)
+            if k.contains("709") { return "Rec.709" }
+            if k.contains("601") { return "Rec.601" }
+            if k.contains("2020") { return "Rec.2020" }
+            if k.contains("240m") { return "SMPTE 240M" }
+            return nil
+        }
+
+        /// A gamma or transfer name: a camera log curve first, then the standard curves.
+        static func transferName(_ s: String, gammaLevel: Double? = nil) -> String? {
+            if let log = logName(s) { return log }
+            let k = squash(s)
+            if k.contains("hlg") { return "HLG" }
+            if k.contains("2084") || k == "pq" || k.hasSuffix("pq") { return "PQ" }
+            if k.contains("srgb") { return "sRGB" }
+            if k.contains("linear") { return "Linear" }
+            if k.contains("709") { return "Rec.709" }
+            if k.contains("2020") { return "Rec.2020" }
+            if k.contains("240m") { return "SMPTE 240M" }
+            if k.contains("428") { return "DCI (ST 428)" }
+            if k == "usegamma", let g = gammaLevel, g > 0 { return String(format: "Gamma %.1f", g) }
+            if k.contains("scinetone") { return "S-Cinetone" }
+            return nil
+        }
+
+        /// Camera log curves (and two in-camera looks) by the names cameras write. Order matters:
+        /// "canonlog" before "nlog", "slog3" before "slog".
+        static func logName(_ s: String) -> String? {
+            let k = squash(s)
+            let table: [(String, String)] = [
+                ("canonlog3", "C-Log3"), ("canonlog2", "C-Log2"), ("canonlog", "C-Log"),
+                ("clog3", "C-Log3"), ("clog2", "C-Log2"), ("clog", "C-Log"),
+                ("applelog", "Apple Log"),
+                ("slog3", "S-Log3"), ("slog2", "S-Log2"), ("slog", "S-Log"),
+                ("vlog", "V-Log"),
+                ("flog2", "F-Log2"), ("flog", "F-Log"),
+                ("logc4", "LogC4"), ("logc3", "LogC3"),
+                ("dlogm", "D-Log M"), ("dlog", "D-Log"),
+                ("nlog", "N-Log"),
+                ("log3g10", "RED Log3G10"),
+                ("filmgen5", "BMD Film Gen5"), ("blackmagicdesignfilm", "BMD Film"), ("bmdfilm", "BMD Film"),
+            ]
+            for (needle, name) in table where k.contains(needle) { return name }
+            if k.contains("logc") && !k.contains("logcurve") { return "LogC3" }
+            if k == "flat" || k == "protuneflat" { return "Flat" }
+            return nil
+        }
+
+        /// Camera gamut names; falls back to the standard primaries ("rec709" → Rec.709).
+        static func gamutName(_ s: String) -> String? {
+            let k = squash(s)
+            let table: [(String, String)] = [
+                ("sgamut3cine", "S-Gamut3.Cine"), ("sgamut3", "S-Gamut3"), ("sgamut", "S-Gamut"),
+                ("vgamut", "V-Gamut"), ("cinemagamut", "Cinema Gamut"),
+                ("blackmagicwidegamut", "Blackmagic Wide Gamut"), ("bmdwidegamut", "Blackmagic Wide Gamut"),
+                ("redwidegamutrgb", "REDWideGamutRGB"), ("redwidegamut", "REDWideGamutRGB"),
+                ("widegamut4", "ARRI Wide Gamut 4"), ("awg4", "ARRI Wide Gamut 4"),
+                ("widegamut3", "ARRI Wide Gamut 3"), ("awg3", "ARRI Wide Gamut 3"), ("alexawidegamut", "ARRI Wide Gamut 3"),
+                ("dgamut", "D-Gamut"), ("fgamut", "F-Gamut"),
+            ]
+            for (needle, name) in table where k.contains(needle) { return name }
+            if k == "awg" { return "ARRI Wide Gamut 3" }
+            if k == "rwg" { return "REDWideGamutRGB" }
+            return primariesName(s)
+        }
+
+        static var standardPrimaries: Set<String> { ["Rec.709", "Rec.2020", "P3", "DCI-P3", "Rec.601"] }
+
+        /// Gamma, gamut and matrix from a Sony "<clip>M01.XML" (CaptureGammaEquation, CaptureColorPrimaries,
+        /// CodingEquations). A standard gamut lands in `primaries`, a camera gamut in `gamut`.
+        static func sony(_ xml: String) -> ColorInfo {
+            func item(_ name: String) -> String? {
+                OffloadReport.firstMatch(#"<Item\s[^>]*name=""# + name + #""[^>]*\svalue="([^"]+)""#, in: xml)
+                    ?? OffloadReport.firstMatch(#"<Item\s[^>]*value="([^"]+)"[^>]*\sname=""# + name + "\"", in: xml)
+            }
+            var c = ColorInfo()
+            if let g = item("CaptureGammaEquation") { c.transfer = transferName(g) }
+            if let p = item("CaptureColorPrimaries"), let name = gamutName(p) {
+                if standardPrimaries.contains(name) { c.primaries = name } else { c.gamut = name }
+            }
+            if let m = item("CodingEquations") { c.matrix = matrixName(m) }
+            return c
+        }
+
+        /// Gamma and gamut from movie metadata whose key names them (e.g. a "…gamma" key holding "V-Log").
+        /// Values that aren't a known name are ignored.
+        static func fromMetadata(_ pairs: [(key: String, value: String)]) -> (transfer: String?, gamut: String?) {
+            var transfer: String?
+            var gamut: String?
+            for (key, value) in pairs {
+                let k = squash(key)
+                if transfer == nil, k.contains("gamma") || k.contains("transferfunction") || k.contains("transfercharacteristic") || k.contains("logcurve") {
+                    transfer = transferName(value)
+                }
+                if gamut == nil, k.contains("gamut") || k.contains("colorprimaries") || k.contains("colourprimaries") {
+                    gamut = gamutName(value)
+                }
+            }
+            return (transfer, gamut)
+        }
+
+        /// Camera raw by file extension: formats macOS can't open.
+        static func rawLabel(ext: String) -> String? {
+            switch ext.lowercased() {
+            case "braw": return "BRAW"
+            case "r3d": return "R3D"
+            case "ari", "arx": return "ARRIRAW"
+            case "crm": return "Cinema RAW Light"
+            case "nev": return "N-RAW"
+            default: return nil
+            }
+        }
+
+        /// Camera raw inside a movie AVFoundation can open (ProRes RAW).
+        static func rawLabel(fourCC: String) -> String? {
+            fourCC == "aprn" || fourCC == "aprh" ? "ProRes RAW" : nil
+        }
+
+        /// Chroma subsampling the codec implies on its own (ProRes, XDCAM HD422).
+        static func chroma(fourCC: String) -> String? {
+            switch fourCC {
+            case "apch", "apcn", "apcs", "apco": return "4:2:2"
+            case "ap4h", "ap4x": return "4:4:4"
+            case "xd5a", "xd5b", "xd5c", "xd5d", "xd5e", "xd5f": return "4:2:2"
+            default: return nil
+            }
+        }
+
+        static func chromaName(_ idc: Int) -> String? {
+            switch idc {
+            case 0: return "4:0:0"
+            case 1: return "4:2:0"
+            case 2: return "4:2:2"
+            case 3: return "4:4:4"
+            default: return nil
+            }
+        }
+
+        /// chroma_format_idc and luma bit depth from an HEVC configuration box (ISO/IEC 14496-15).
+        static func hvcC(_ d: [UInt8]) -> (chroma: Int, bits: Int)? {
+            guard d.count >= 23, d[0] == 1 else { return nil }
+            return (Int(d[16] & 0x03), Int(d[17] & 0x07) + 8)
+        }
+
+        /// The same from an AVC configuration box. High 10/4:2:2/4:4:4 profiles carry it after the parameter
+        /// sets; Baseline, Main and Extended are always 8-bit 4:2:0.
+        static func avcC(_ d: [UInt8]) -> (chroma: Int, bits: Int)? {
+            guard d.count >= 7, d[0] == 1 else { return nil }
+            let profile = Int(d[1])
+            guard [66, 77, 88, 100, 110, 122, 244].contains(profile) else { return nil }
+            if profile == 66 || profile == 77 || profile == 88 { return (1, 8) }
+            var i = 5
+            let sps = Int(d[i] & 0x1f)
+            i += 1
+            for _ in 0..<sps {
+                guard i + 2 <= d.count else { return nil }
+                i += 2 + (Int(d[i]) << 8 | Int(d[i + 1]))
+            }
+            guard i < d.count else { return nil }
+            let pps = Int(d[i])
+            i += 1
+            for _ in 0..<pps {
+                guard i + 2 <= d.count else { return nil }
+                i += 2 + (Int(d[i]) << 8 | Int(d[i + 1]))
+            }
+            guard i + 2 <= d.count else { return nil }      // some writers leave the extension out
+            return (Int(d[i] & 0x03), Int(d[i + 1] & 0x07) + 8)
+        }
     }
 }
