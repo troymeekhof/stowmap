@@ -228,6 +228,8 @@ enum Fmt {
 
     static func pct(_ f: Double) -> String {
         if f <= 0 { return "0%" }
+        // Never round an unfinished job up to 100%.
+        if f < 1 && f >= 0.995 { return String(format: "%.1f%%", min(99.9, f * 100)) }
         if f < 0.001 { return "<0.1%" }
         if f < 0.1 { return String(format: "%.1f%%", f * 100) }
         return String(format: "%.0f%%", f * 100)

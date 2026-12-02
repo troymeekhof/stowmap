@@ -202,7 +202,7 @@ private struct IntegrityRunning: View {
                         }
                         SpeedGraph(values: integrity.graph).frame(height: 90).padding(.top, 8).padding(.bottom, 12)
                         HStack(spacing: 0) {
-                            cell("Checked", Fmt.count(s.filesDone), "of \(Fmt.count(s.filesTotal)) files", first: true)
+                            cell("Files checked", Fmt.count(s.filesDone), filesNote(s), first: true)
                             cell("Read", Fmt.bytes(s.bytesDone), "of \(Fmt.bytes(s.bytesTotal))")
                             cell("Time left", integrity.eta?.replacingOccurrences(of: " left", with: "")
                                     .replacingOccurrences(of: "about ", with: "") ?? "Working it out",
@@ -236,6 +236,15 @@ private struct IntegrityRunning: View {
 
     private func clock(_ start: Date) -> String { clockTime(Date().timeIntervalSince(start)) }
 
+    /// "of 129,040" — and, when the big files are what's left, says so.
+    private func filesNote(_ s: IntegrityScan.Snapshot) -> String {
+        let left = s.filesTotal - s.filesDone
+        if left > 0 && left < 50 && s.fraction < 0.9 {
+            return "\(left) large file\(left == 1 ? "" : "s") left, most of the data"
+        }
+        return "of \(Fmt.count(s.filesTotal))"
+    }
+
     private func ring(_ s: IntegrityScan.Snapshot) -> some View {
         let files = s.filesTotal > 0 ? Double(s.filesDone) / Double(s.filesTotal) : 0
         return ZStack {
@@ -259,9 +268,10 @@ private struct IntegrityRunning: View {
                             .monospacedDigit()
                         Text("%").font(.system(size: 16, weight: .semibold, design: .rounded)).foregroundStyle(Theme.textSecondary)
                     }
-                    Text("Checking").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Theme.cyan)
-                    Text("\(Fmt.pct(files)) of files").font(.system(size: 11, weight: .medium)).monospacedDigit()
-                        .foregroundStyle(Theme.green.opacity(0.85))
+                    Text("of the data checked").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Theme.cyan)
+                    Text("\(Fmt.count(s.filesDone)) of \(Fmt.count(s.filesTotal)) files").font(.system(size: 11, weight: .medium))
+                        .monospacedDigit().foregroundStyle(Theme.green.opacity(0.85))
+                        .lineLimit(1).minimumScaleFactor(0.7)
                 }
             }
         }

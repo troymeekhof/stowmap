@@ -2,6 +2,7 @@
 """Builds design/interface.html: the interface design for Stowmap (source of truth for the SwiftUI views).
 States: ?s=map | tree | types | largest | scanning | idle | search | duplicates | copy-setup | copy-running | copy-pace | copy-done | check-copy.  Icons: Phosphor (fill), inlined."""
 import math, os, sys, html
+import rail as RAIL
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ICON_DIR = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "icons")
@@ -69,29 +70,23 @@ def badge(name):
     ic, col = DRV[name]
     return f'<span class="badge"><i style="color:{col}">{icon(ic)}</i>{name}</span>'
 
-def sidebar(sel="Macintosh HD", scans=None, query=None, tools=None, footer=None):
-    """sel: selected row name (a drive, "Duplicates", "Copy & Verify" or "Search").
-    scans: {drive: (frac or None for a network share, status)}; a drive mapped to "wait" is queued.
-    tools: {"Duplicates"|"Copy & Verify": (frac or None, status, tone)}; footer: text of the running Scan All state."""
-    scans = scans or {}; tools = tools or {}
+def sidebar(sel="Macintosh HD", scans=None, query=None, footer=None):
+    """The drive list, shown beside the rail on the Drives page (and Search) only.
+    sel: selected drive name. scans: {drive: (frac or None for a network share, status)}; a drive mapped to "wait" is queued.
+    footer: text of the running Scan All state."""
+    scans = scans or {}
     vols = [("Internal", [("Macintosh HD", 0.787, "212.3 GB free of 994.7 GB", True)]),
             ("External", [("Footage SSD", 0.61, "776.4 GB free of 2 TB", True),
                           ("Archive 8TB", 0.93, "548.1 GB free of 8 TB", False)]),
             ("Network", [("Studio NAS", 0.48, "18.6 TB free of 36 TB", True)]),
             ("Folders", [("Client Deliveries", None, "~/Documents/Client Deliveries", True)])]
-    h = ['<aside class="side"><div class="lights"><b></b><b></b><b></b></div>',
+    h = ['<aside class="side">',
          '<div class="brand"><img src="../Resources/icon_preview.png" alt=""><span>Stowmap</span></div>']
     if query:
         h.append(f'<div class="sbox on">{icon("magnifying-glass")}<span class="q">{query}</span>{icon("x-circle","clr")}</div>')
     else:
         h.append(f'<div class="sbox">{icon("magnifying-glass")}<span class="q">Search all drives</span><kbd>⌘F</kbd></div>')
-    h.append('<div class="tools">')
-    for name, ic, idle in [("Duplicates", "copy", "Find matching folders"), ("Copy & Verify", "shield-check", "Copy with checksums")]:
-        on = " on" if name == sel else ""
-        frac, status, tone = tools.get(name, (None, idle, ""))
-        meter = f'<div class="meter work"><i style="width:{frac*100:.0f}%"></i></div>' if frac is not None else ""
-        h.append(f'<div class="vol{on}"><div class="vic">{icon(ic)}</div><div class="vtx"><div class="vn"><span>{name}</span></div>{meter}<div class="vs {tone}">{status}</div></div></div>')
-    h.append('</div><div class="vols">')
+    h.append('<div class="vols">')
     for title, rows in vols:
         h.append(f'<div class="grp">{title}</div>')
         for name, frac, sub, scanned in rows:
@@ -114,10 +109,11 @@ def sidebar(sel="Macintosh HD", scans=None, query=None, tools=None, footer=None)
                 sub_h = f'<div class="vs">{sub}</div>'
             h.append(f'<div class="vol{on}"><div class="vic">{icon(ic)}</div><div class="vtx"><div class="vn"><span>{name}</span>{state}</div>{meter}{sub_h}</div></div>')
     if footer:
-        allb = f'<div class="scanall run"><span class="sat">{footer}</span><button class="quiet red sm">{icon("stop")}Stop</button></div>'
+        allb = f'<div class="scanall run"><span class="spin"></span><span class="sat">{footer}</span><button class="quiet red sm">Stop</button></div>'
     else:
-        allb = f'<button class="quiet scanall">{icon("hard-drives")}Scan All Drives</button>'
-    h.append(f'</div><div class="sfoot">{allb}<div class="sfr"><button class="quiet">' + icon("folder-plus") + 'Scan a Folder…</button>' + icon("gear-six", "gear") + '</div></div></aside>')
+        allb = f'<button class="quiet scanall">{icon("arrow-clockwise")}Rescan All Drives</button>'
+    h.append(f'</div><div class="sfoot">{allb}<div class="sfr"><button class="quiet">' + icon("folder-plus") + 'Scan a Folder…</button>'
+             f'<span class="grow"></span><span class="ib">{icon("chat-text")}</span>' + icon("gear-six", "gear") + '</div></div></aside>')
     return "".join(h)
 
 def header(name="Macintosh HD", sub="Startup disk  ·  APFS  ·  782.4 GB used of 994.7 GB  ·  212.3 GB free", frac=0.787, scanned=True, col="#40D9FF"):

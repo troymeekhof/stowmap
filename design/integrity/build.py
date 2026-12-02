@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds design/integrity/integrity.html: the Integrity page (checks a folder for corrupted files).
 States: ?s=running | results.  Shares ../interface.css and ../icons (Phosphor fill) with the main mock.
-Window: 66 px icon rail (Drives, Dupes, Copy, Integrity) and no drive sidebar, as in the app since 1.5.2."""
+Window: the 104 px rail (../rail.py) and no drive sidebar, as in the app since 1.5.2."""
 import math, os, html
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -30,21 +30,12 @@ def tool_head(title, sub, right=""):
     return f'<div class="head"><div class="ht"><div class="h1">{title}</div><div class="hs">{sub}</div></div><div class="hr">{right}</div></div>'
 
 # ---------- rail ----------
+import sys; sys.path.insert(0, ROOT)
+import rail as RAIL
+
 def rail(busy=None):
-    """busy: fraction shown on the Integrity item while a check runs (white ring, percent as its label)."""
-    items = [("Drives", "hard-drive"), ("Dupes", "copy"), ("Copy", "tray-arrow-down"), ("Integrity", "shield-check")]
-    h = ['<nav class="rail"><div class="lights"><b></b><b></b><b></b></div>']
-    for n, ic in items:
-        on = n == "Integrity"
-        ring, label = "", n
-        if on and busy is not None:
-            L = 2 * math.pi * 4.5
-            ring = (f'<svg class="rring" viewBox="0 0 11 11"><circle cx="5.5" cy="5.5" r="4.5" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="2"/>'
-                    f'<circle cx="5.5" cy="5.5" r="4.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-dasharray="{L*busy:.2f} {L:.2f}" transform="rotate(-90 5.5 5.5)"/></svg>')
-            label = f"{busy*100:.0f}%"
-        h.append(f'<div class="rb{" on" if on else ""}"><span class="rg">{icon(ic)}{ring}</span><span class="rl">{label}</span></div>')
-    h.append('</nav>')
-    return "".join(h)
+    """busy: fraction shown on the Integrity item while a check runs."""
+    return RAIL.rail(icon, "Integrity", {"Integrity": busy} if busy is not None else None)
 
 # ---------- hero parts ----------
 def smooth(pts):
@@ -131,7 +122,7 @@ def running_state():
              stat("Time left", "about 3 hr 30 min", "at this speed") + stat("Elapsed", "52:10", "started 1:04 PM"))
     hero = (f'<div class="card irun">{ring(.38, 412 / 1284, center)}<div class="rside">'
             f'<div class="spd"><b>41.2</b><span>MB/s</span><span class="grow"></span><div class="key"><span><i class="kc"></i>Read 38%</span><span><i class="kv"></i>Files 412 of 1,284</span></div></div>'
-            f'{spark(speed_series(), 813)}<div class="stats4">{stats}</div></div></div>')
+            f'{spark(speed_series(), 775)}<div class="stats4">{stats}</div></div></div>')
     note = (f'<div class="pace">{icon("network")}<span>Limit right now: the network. 02_CLIENTS is answering at 41 MB/s; a 1 Gb/s link usually manages about 100. '
             'The server may be busy, or the Mac may be on Wi-Fi.</span></div>')
     now = (f'<div class="card nowc"><div class="vic" style="color:#8C5CFF">{icon("film-strip")}</div>'
@@ -219,16 +210,6 @@ def row_state():
     return tool_head("Integrity", "Finished  ·  1,284 files in 2 hr 21 min  ·  3 need attention", ctl) + summary + lst
 
 EXTRA = """
-.win{position:relative}
-.rail{width:66px;flex:none;background:rgba(0,0,0,.30);border-right:1px solid rgba(255,255,255,.06);display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:46px;position:relative}
-.rail .lights{top:13px;left:13px}
-.rb{width:50px;height:46px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:rgba(255,255,255,.55)}
-.rb.on{background:linear-gradient(135deg,#8C5CFF,#40D9FF);color:#fff}
-.rg{position:relative;height:20px;display:grid;place-items:center}
-.rg .i{width:16px;height:16px}
-.rring{position:absolute;width:11px;height:11px;left:50%;top:50%;margin:-15px 0 0 4px}
-.rl{font-size:9.5px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
-
 .irun{display:flex;align-items:center;gap:26px;padding:20px 22px 20px 20px;flex:none}
 .iring{position:relative;width:200px;height:200px;flex:none}
 .iring svg{display:block}
@@ -321,7 +302,7 @@ EXTRA = """
 .rfoot{display:flex;align-items:center;gap:12px;padding-top:12px;box-shadow:0 -1px 0 rgba(255,255,255,.07);font-size:12px;color:rgba(255,255,255,.6)}
 """
 
-CSS = open(os.path.join(ROOT, "interface.css")).read() + EXTRA
+CSS = open(os.path.join(ROOT, "interface.css")).read() + RAIL.CSS + EXTRA
 STATES = {"running": (running_state, .38), "results": (results_state, None), "row": (row_state, None)}
 pages = "".join(f'<section class="win" data-s="{k}">{rail(b)}<main class="main">{fn()}</main></section>' for k, (fn, b) in STATES.items())
 doc = f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Stowmap Integrity design</title><meta name="viewport" content="width=device-width,initial-scale=1">
