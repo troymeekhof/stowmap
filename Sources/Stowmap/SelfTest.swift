@@ -178,6 +178,8 @@ enum SelfTest {
         DriveCheckTests.run(base: base, check: check)
         // 14. Offload presets: card detection, folder templates, preset files, matching.
         PresetTests.run(base: base, check: check)
+        // 15. Proxies for DaVinci Resolve: Proxy/<name>.mov with the clip's timecode, length and sound.
+        ProxyTests.run(base: base, check: check)
 
         print(failures == 0 ? "SELF-TEST PASSED" : "SELF-TEST FAILED: \(failures)")
         return failures == 0 ? 0 : 1
