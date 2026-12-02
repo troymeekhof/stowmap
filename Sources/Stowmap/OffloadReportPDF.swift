@@ -391,7 +391,8 @@ extension OffloadReport {
             }
         } else {
             for c in clips.prefix(maxTableRows) {
-                let (fmt, muted) = formatCell(c)
+                let (cell, muted) = formatCell(c)
+                let fmt = muted ? cell : formatWithSettings(cell, c, width: 224, fontSize: 7)   // camera settings, only if they fit
                 rows.append(Row(name: c.name, start: c.timecode ?? "", length: c.duration.map { clockText($0) } ?? "",
                                 format: fmt, formatMuted: muted, size: Fmt.bytes(c.size), hash: shortHash(c.hash)))
             }
@@ -562,11 +563,12 @@ extension OffloadReport {
             }
             var cameras: [String: Int] = [:]
             for c in clips { if let cam = c.camera, !cam.isEmpty { cameras[cam, default: 0] += 1 } }
-            if !cameras.isEmpty {
+            if !cameras.isEmpty && cameraLines(clips, limit: 1).isEmpty {
                 let names = cameras.sorted { $0.value > $1.value }.prefix(3).map(\.key)
                 let list = names.count <= 1 ? names.joined() : names.dropLast().joined(separator: ", ") + " and " + (names.last ?? "")
                 y += page.text("Shot on \(list).", sys(9.5), Ink.secondary, x: x0, y: y, w: cw) + 3
             }
+            y += drawCameraLines(page, clips: clips, x: x0, y: y, w: cw, limit: 3)
             y += 8
         }
 
@@ -578,7 +580,7 @@ extension OffloadReport {
             let gap: CGFloat = 8
             let cellW = (cw - gap * CGFloat(cols - 1)) / CGFloat(cols)
             let imgH = (cellW * 9 / 16).rounded()
-            let cellH = imgH + 26
+            let cellH = imgH + 26 + cameraCaptionExtra(thumbs)
             let room = footerTop - 12 - y - 16 - tableReserve
             let fitRows = max(0, Int(room / (cellH + 6)))
             let needRows = (thumbs.count + cols - 1) / cols
@@ -601,6 +603,7 @@ extension OffloadReport {
                     if let d = c.duration { meta.append(clockText(d)) }
                     if meta.isEmpty && c.width > 0 { meta.append("\(c.width)×\(c.height)") }
                     page.text(meta.joined(separator: "  ·  "), digits(7), Ink.secondary, x: tx, y: ty + imgH + 14, w: cellW)
+                    drawCameraCaption(page, c, x: tx, y: ty + imgH + 24, w: cellW)
                 }
                 y += CGFloat(useRows) * (cellH + 6) + 8
             }

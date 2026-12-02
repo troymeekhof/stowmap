@@ -160,7 +160,10 @@ enum IntegrityReport {
             var start = "", length = ""
             if let ci = clipFor[it.path] {
                 let c = clips[ci]
-                if c.analyzed && c.readable && c.note == nil { (fmt, muted) = OffloadReport.formatCell(c) }
+                if c.analyzed && c.readable && c.note == nil {
+                    (fmt, muted) = OffloadReport.formatCell(c)
+                    if !muted { fmt = OffloadReport.formatWithSettings(fmt, c, width: 208, fontSize: 7.5) }   // camera settings, only if they fit
+                }
                 start = c.timecode ?? ""
                 length = c.duration.map { OffloadReport.clockText($0) } ?? ""
             }
@@ -315,6 +318,7 @@ enum IntegrityReport {
                 y += page.text(line.replacingOccurrences(of: "listed with size and checksum", with: "checked, not analyzed"),
                                f, aside ? Ink.secondary : Ink.text, x: x0, y: y, w: cw) + 3
             }
+            y += OffloadReport.drawCameraLines(page, clips: clips, x: x0, y: y, w: cw, limit: 2)
             y += 8
         }
 
@@ -326,7 +330,7 @@ enum IntegrityReport {
             let gap: CGFloat = 8
             let cellW = (cw - gap * CGFloat(cols - 1)) / CGFloat(cols)
             let imgH = (cellW * 9 / 16).rounded()
-            let cellH = imgH + 26
+            let cellH = imgH + 26 + OffloadReport.cameraCaptionExtra(thumbs)
             let room = footerTop - 12 - y - 16 - tableReserve
             let useRows = min(max(0, Int(room / (cellH + 6))), (thumbs.count + cols - 1) / cols)
             if useRows > 0 {
@@ -342,6 +346,7 @@ enum IntegrityReport {
                     if let d = c.duration { meta.append(OffloadReport.clockText(d)) }
                     if meta.isEmpty && c.width > 0 { meta.append("\(c.width)×\(c.height)") }
                     page.text(meta.joined(separator: "  ·  "), digits(7), Ink.secondary, x: tx, y: ty + imgH + 14, w: cellW)
+                    OffloadReport.drawCameraCaption(page, c, x: tx, y: ty + imgH + 24, w: cellW)
                 }
                 y += CGFloat(useRows) * (cellH + 6) + 8
             }

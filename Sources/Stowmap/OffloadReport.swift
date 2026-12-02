@@ -48,6 +48,7 @@ enum OffloadReport {
         var color: String?             // compact colour label, e.g. "S-Log3 / S-Gamut3.Cine"
         var colorInfo = ColorInfo()
         var camera: String?
+        var cameraInfo: CameraInfo?    // body, lens and exposure settings (CameraMeta.swift)
         var thumb: CGImage?
 
         var name: String { (rel as NSString).lastPathComponent }
@@ -241,6 +242,7 @@ enum OffloadReport {
             if c.kind == .video { readSonyXML(&c, path: path) }
             if c.kind == .video { c.color = c.colorInfo.label }
         }
+        attachCameraInfo(&c, path: path)
         return c
     }
 

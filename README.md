@@ -43,6 +43,11 @@ Stowmap checks for a new version once a day. Gear menu → **Check for Updates�
 - **Offload report.** Tick one box and each destination gets a one-page PDF: what was copied, where,
   whether every file verified, and the footage technicals (codec, resolution, frame rate, timecode, audio,
   colour) with a contact sheet. Long card lists continue on extra pages.
+- **Camera metadata.** Reports name each camera body (model, serial, lenses, ISO/EI range, shutter, white balance)
+  and put a settings line under every contact-sheet frame ("EI 800 · 180° · 5600K · 35mm T2"). Read from what the
+  camera wrote: Sony and Canon clip XML, Panasonic P2 XML, ARRI, Blackmagic, iPhone and other QuickTime metadata,
+  Blackmagic `.sidecar` files, DJI `.SRT` telemetry, RED/ARRI/Canon clip names (reel), and EXIF in stills. Nothing
+  is guessed; raw formats with closed headers (R3D, BRAW, ARRIRAW) only give what their sidecars and names say.
 - **Proxies for DaVinci Resolve.** ProRes 422 Proxy / LT or H.264 at half, quarter, 1080 or 720, written to a
   `Proxy` folder beside each clip with the same name, timecode, length and audio channels, so Resolve links
   them on import. Run them after a verified copy or on any folder. Camera raw (BRAW, R3D, ARRIRAW) is left
@@ -110,6 +115,8 @@ Sources/Stowmap/TransferModel.swift   Copy & Verify state, speed, time left
 Sources/Stowmap/Pace.swift            what each drive or link should manage; slow-pace notes
 Sources/Stowmap/SelfTest.swift        `Stowmap --selftest`, run by CI before every release
 Sources/Stowmap/OffloadReport*.swift  offload report: footage technicals + PDF drawing
+Sources/Stowmap/CameraMeta.swift      camera body/lens/exposure metadata from sidecars, movie keys, EXIF
+Sources/Stowmap/CameraMetaPDF.swift   camera lines, contact-sheet settings and table text in the reports
 Sources/Stowmap/NamePrefix.swift      file name prefix applied by the copy engine
 Sources/Stowmap/Proxies.swift         Resolve proxy encoder (AVAssetReader/Writer, timecode track)
 Sources/Stowmap/ProxyQueue.swift      proxy jobs in the copy queue

@@ -86,6 +86,16 @@ Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Sc
     queued with its copy (`queuePhotos`/`settlePhotos`, like proxies). `TransferOptions.photos` uses
     `@DefaultIfMissing` so presets saved before it still load. Settle runs before `advance()` when a copy ends,
     so a dependent job whose copy failed never starts. `PhotoJPEGSection` sits in ProxiesView.
+  - Camera metadata (CameraMeta.swift, pure; CameraMetaPDF.swift draws; self-test SelfTestCameraMeta.swift):
+    `CameraInfo` (body, serial, firmware, reel/scene/take, ISO/EI, shutter angle/speed, WB/tint, ND, lens, focal, iris,
+    focus, sensor/project fps → `offSpeed`, record format, look, GPS, date, operator; `fields` = ordered list for a
+    later ALE/CSV export). `CameraMeta.read(path:avAsset:)`: Sony M01.XML / same-stem XML (Canon) / P2 CLIP XML →
+    AVFoundation metadata keys through the `aliases` table (squashed suffix match; vendor key space names the maker)
+    → DJI .SRT → BRAW .sidecar JSON → clip names (RED .RDC, A001C001_YYMMDD, BMD A001_MMDDhhmm_C001). Stills: ImageIO.
+    First source to fill a field wins. `OffloadReport.Clip.cameraInfo`, set in `analyze` (inside the per-file timeout).
+    Reports: "Camera:" line per body in Footage (replaces "Shot on"), settings line under contact-sheet captions,
+    settings on the end of the Format cell only when it fits at normal size. Not read: R3D/BRAW/ARRIRAW/CRM/N-RAW
+    headers, MXF KLV, GoPro GPMF.
 - Pace.swift: what each drive/link should manage; quiet notes only when a job is well under that.
 - Network shares are listed with `getattrlistbulk` (DirLister.bulk), falling back to readdir + stat.
 - `design/` is the visual source of truth (stageshow-ui mocks; see design/README.md).
