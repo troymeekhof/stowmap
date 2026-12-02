@@ -590,6 +590,8 @@ private struct SideRow: View {
                 withAnimation(.easeOut(duration: 0.2)) { model.ignoreDuplicateFolder(loc.path) }
             }
         }
+        .contentShape(Rectangle())
+        .pathMenu(loc.path)
     }
 }
 

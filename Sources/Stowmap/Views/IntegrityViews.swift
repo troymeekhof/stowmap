@@ -170,6 +170,8 @@ private struct IntegritySetup: View {
                             .buttonStyle(.plain)
                         }
                         .padding(.horizontal, 6).padding(.vertical, 4)
+                        .contentShape(Rectangle())
+                        .pathMenu(p)
                     }
                 }
             }
@@ -436,6 +438,7 @@ private struct IntegrityRow: View {
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .onTapGesture { if item.isProblem { toggle() } }
+        .pathMenu(item.path)
     }
 
     private func toggle() {
@@ -457,12 +460,29 @@ private struct IntegrityRow: View {
                     .font(.system(size: 11.5)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
             }
             ForEach(item.copies) { c in copyRow(c) }
+            if isPicture && !item.copies.contains(where: \.isClean) && item.finding.verdict == .damaged {
+                HStack(spacing: 10) {
+                    Text("No clean copy? The part of the picture that still decodes can be saved as a new file beside it. The original isn't touched.")
+                        .font(.system(size: 11.5)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    if integrity.restoring.contains(item.path) {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Button { integrity.salvage(item) } label: { Label("Save What's Readable", systemImage: "bandage") }
+                            .buttonStyle(QuietButtonStyle(tint: Theme.cyan))
+                    }
+                }
+            }
             if item.copies.contains(where: \.isClean) {
                 Text("Restore puts the clean copy at the original path and keeps the damaged file beside it as “\(damagedName)”. Resolve and Premiere keep their links.")
                     .font(.system(size: 11)).foregroundStyle(Theme.textTertiary).fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.leading, 28).padding(.top, 2)
+    }
+
+    private var isPicture: Bool {
+        IntegrityChecker.imageExtensions.contains((item.name as NSString).pathExtension.lowercased())
     }
 
     private var damagedName: String {
@@ -511,6 +531,7 @@ private struct IntegrityRow: View {
         }
         .padding(8)
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.04)))
+        .pathMenu(c.path)
     }
 
     private func symbol(_ v: IntegrityVerdict) -> String {

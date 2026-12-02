@@ -376,6 +376,30 @@ final class IntegrityModel: ObservableObject {
         }
     }
 
+    /// Saves what still decodes of a damaged picture beside it. The original is left as it is.
+    func salvage(_ item: IntegrityItem) {
+        guard !restoring.contains(item.path) else { return }
+        restoring.insert(item.path)
+        let path = item.path
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let result = Result { try Salvage.picture(path) }
+            Task { @MainActor in
+                guard let self else { return }
+                self.restoring.remove(path)
+                switch result {
+                case .success(let s):
+                    let pct = Int((s.kept * 100).rounded())
+                    self.message = pct >= 100
+                        ? "Saved “\((s.path as NSString).lastPathComponent)”. The whole picture decoded; check it for colour bands or shifted blocks, which damage can leave behind."
+                        : "Saved “\((s.path as NSString).lastPathComponent)”: the top \(pct)% of the picture. The rest was lost with the damaged data."
+                    Finder.reveal(s.path)
+                case .failure(let e):
+                    self.message = "\(item.name) couldn't be salvaged: \(e.localizedDescription)"
+                }
+            }
+        }
+    }
+
     func copyPath(_ path: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(path, forType: .string)

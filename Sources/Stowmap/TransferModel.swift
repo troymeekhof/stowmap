@@ -166,6 +166,7 @@ final class JobRun: ObservableObject {
 
     private var runSources: [TransferModel.SourceItem] = []
     private var runDests: [TransferModel.DestItem] = []
+    var destPaths: [String] { runDests.map(\.path) }
     private var lastDestCopied: [Int64] = []
     private var listCounter = Shared(0)
     private var prepStop = Shared(false)

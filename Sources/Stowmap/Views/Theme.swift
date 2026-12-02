@@ -371,7 +371,26 @@ struct NodeMenu: ViewModifier {
     }
 }
 
+/// Right-click menu for any file or folder shown by path.
+struct PathMenu: ViewModifier {
+    var path: String
+    var title: String? = nil          // e.g. "Copy" / "Original" when a row has two files
+
+    func body(content: Content) -> some View {
+        content.contextMenu {
+            let exists = FileManager.default.fileExists(atPath: path)
+            let prefix = title.map { "\($0): " } ?? ""
+            Button(prefix + "Show in Finder") { Finder.reveal(path) }.disabled(!exists)
+            Button(prefix + "Open") { Finder.open(path) }.disabled(!exists)
+            Button(prefix + "Quick Look") { Finder.quickLook(path) }.disabled(!exists)
+            Button(prefix + "Copy Path") { Finder.copyPath(path) }
+        }
+    }
+}
+
 extension View {
+    func pathMenu(_ path: String, title: String? = nil) -> some View { modifier(PathMenu(path: path, title: title)) }
+
     func nodeMenu(_ session: ScanSession, _ node: FileNode) -> some View {
         modifier(NodeMenu(session: session, node: node))
     }

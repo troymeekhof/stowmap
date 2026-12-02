@@ -632,7 +632,7 @@ private struct CopyRunningView: View {
                     LazyVStack(spacing: 0) {
                         ForEach(s.upcoming.reversed()) { u in waiting(u) }
                         if !s.currentName.isEmpty { current(s) }
-                        ForEach(s.recent) { r in TransferFileRow(result: r, destNames: run.destNames) }
+                        ForEach(s.recent) { r in TransferFileRow(result: r, destNames: run.destNames).pathMenu(TransferEngine.join(run.destPaths.first ?? "", r.rel)) }
                     }
                 }
             }
@@ -803,9 +803,10 @@ private struct CopyDoneView: View {
                         .padding(.horizontal, 10).padding(.top, 6)
                     ScrollView {
                         LazyVStack(spacing: 0) {
-                            ForEach(s.problems) { r in FileResultRow(result: r, destNames: job.destNames) }
+                            ForEach(s.problems) { r in FileResultRow(result: r, destNames: job.destNames).pathMenu(TransferEngine.join(job.dests.first?.path ?? "", r.rel)) }
                             ForEach(s.recent.filter { !$0.worst.isProblem }) { r in
                                 FileResultRow(result: r, destNames: job.destNames)
+                                    .pathMenu(TransferEngine.join(job.dests.first?.path ?? "", r.rel))
                             }
                             if s.filesDone > s.recent.count {
                                 Text("Showing the last \(s.recent.count) files and every problem. The checksum list has them all.")
@@ -1186,6 +1187,18 @@ private struct CheckResultView: View {
                     Text(size(item)).font(.system(size: 12, weight: .semibold, design: .rounded)).monospacedDigit()
                 }
                 .padding(.horizontal, 10).padding(.vertical, 5)
+                .contentShape(Rectangle())
+                .contextMenu {
+                    let a = TransferEngine.join(job.original, item.rel), b = TransferEngine.join(job.copy, item.rel)
+                    if FileManager.default.fileExists(atPath: a) {
+                        Button("Original: Show in Finder") { Finder.reveal(a) }
+                        Button("Original: Copy Path") { Finder.copyPath(a) }
+                    }
+                    if FileManager.default.fileExists(atPath: b) {
+                        Button("Copy: Show in Finder") { Finder.reveal(b) }
+                        Button("Copy: Copy Path") { Finder.copyPath(b) }
+                    }
+                }
             }
             if items.count > 300 {
                 Text("…and \(Fmt.count(items.count - 300)) more").font(.system(size: 11))

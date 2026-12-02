@@ -83,7 +83,14 @@ enum IntegrityTests {
             if let idat = find(Array("IDAT".utf8), in: badPNG) { badPNG[idat + 20] ^= 0x5A }
             expect(judge(save("bad.png", badPNG)), .damaged, "integrity: a changed PNG fails its chunk checksum")
             expect(judge(save("good.jpg", jpg)), .good, "integrity: a clean JPEG decodes")
-            expect(judge(save("cut.jpg", Array(jpg.prefix(jpg.count * 6 / 10)))), .damaged, "integrity: a cut-off JPEG is found")
+            let cutJPG = save("cut.jpg", Array(jpg.prefix(jpg.count * 6 / 10)))
+            expect(judge(cutJPG), .damaged, "integrity: a cut-off JPEG is found")
+            if let s = try? Salvage.picture(cutJPG) {
+                check(fm.fileExists(atPath: s.path) && s.kept > 0 && s.kept <= 1 && judge(s.path).verdict == .good,
+                      "integrity: the readable part of a cut-off JPEG is salvaged to a new file (\(Int(s.kept * 100))% kept)")
+            } else {
+                check(false, "integrity: the readable part of a cut-off JPEG is salvaged to a new file")
+            }
         } else {
             check(false, "integrity: test pictures could be made")
         }
@@ -119,6 +126,16 @@ enum IntegrityTests {
         var badGz = gz
         badGz[gz.count - 6] ^= 0xFF
         expect(judge(save("bad.prproj", badGz)), .damaged, "integrity: a changed Premiere project fails its checksum")
+
+        // Big entries: the packed data spans several reads and unpacks to more than the decoder's buffer.
+        var seed: UInt32 = 12345
+        let noise: [UInt8] = (0..<10_500_000).map { _ in seed = seed &* 1_664_525 &+ 1_013_904_223; return UInt8(truncatingIfNeeded: seed >> 24) }
+        let bigZip = zipArchive([("project.xml", noise, true), ("notes.txt", Array(noise.prefix(300_000)), false)])
+        expect(judge(save("big.drp", bigZip)), .good, "integrity: a ZIP with a large packed entry passes")
+        expect(judge(save("big.prproj", gzipFile(noise))), .good, "integrity: a large Premiere project passes")
+        var bigBad = bigZip
+        bigBad[4_000_000] ^= 0x10
+        expect(judge(save("bigbad.drp", bigBad)), .damaged, "integrity: damage deep inside a large ZIP entry is found")
 
         // MARK: plain files
 
@@ -305,7 +322,7 @@ enum IntegrityTests {
     }
 
     private static func deflate(_ input: [UInt8]) -> [UInt8] {
-        var out = [UInt8](repeating: 0, count: input.count + 1024)
+        var out = [UInt8](repeating: 0, count: input.count + input.count / 100 + 65_536)
         let n = input.withUnsafeBufferPointer { src in
             out.withUnsafeMutableBufferPointer { dst in
                 compression_encode_buffer(dst.baseAddress!, dst.count, src.baseAddress!, src.count, nil, COMPRESSION_ZLIB)

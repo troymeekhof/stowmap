@@ -858,6 +858,24 @@ enum IntegrityChecker {
         return .good(shape, method)
     }
 
+    /// Runs one of macOS's own tools on the file; true when it reports no problem.
+    /// Used before calling an archive damaged, so a reading quirk in Stowmap never condemns a good file.
+    static func secondOpinion(_ tool: String, _ args: [String], stdin: String?) -> Bool {
+        guard FileManager.default.isExecutableFile(atPath: tool) else { return false }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: tool)
+        p.arguments = args
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        if let stdin {
+            guard let h = FileHandle(forReadingAtPath: stdin) else { return false }
+            p.standardInput = h
+        }
+        do { try p.run() } catch { return false }
+        p.waitUntilExit()
+        return p.terminationReason == .exit && p.terminationStatus == 0
+    }
+
     // MARK: ZIP (and formats built on it: Resolve .drp, Office, Keynote)
 
     static func zip(_ r: TimedReader, ext: String, progress: CheckProgress, keepGoing: () -> Bool) throws -> IntegrityFinding {
@@ -969,10 +987,18 @@ enum IntegrityChecker {
             }
             checked += 1
             done += e.comp
-            if !ok || crc != e.crc || produced != e.full { bad.append(e.name); firstBad = firstBad ?? start }
+            if !ok || crc != e.crc || produced != e.full {
+                let why = !ok ? "won't unpack" : (produced != e.full ? "unpacks to \(Fmt.bytes(produced)), not \(Fmt.bytes(e.full))" : "checksum differs")
+                bad.append("\((e.name as NSString).lastPathComponent): \(why)")
+                firstBad = firstBad ?? start
+            }
+        }
+        if !bad.isEmpty, secondOpinion("/usr/bin/unzip", ["-tqq", r.path], stdin: nil) {
+            // macOS's own unzip reads every entry without complaint, so Stowmap's reading is the odd one out.
+            return .good(shape, "Every entry's checksum (confirmed by unzip)")
         }
         if !bad.isEmpty {
-            let list = bad.prefix(3).map { ($0 as NSString).lastPathComponent }.joined(separator: ", ")
+            let list = bad.prefix(3).joined(separator: "; ")
             return IntegrityFinding(verdict: .damaged, format: shape, method: "Every entry's checksum",
                                     detail: "\(bad.count) of \(entries.count) item\(entries.count == 1 ? "" : "s") inside are damaged (\(list)\(bad.count > 3 ? "…" : "")).",
                                     damageOffset: firstBad)
@@ -1031,6 +1057,9 @@ enum IntegrityChecker {
                 return !inf.finished
             }
             guard !broken, inf.finished else {
+                if secondOpinion("/usr/bin/gzip", ["-t"], stdin: r.path) {
+                    return .good(shape, "Unpacked in full (confirmed by gzip)")
+                }
                 let at = p + consumed
                 return IntegrityFinding(verdict: .damaged, format: shape, method: "Unpacked in full",
                                         detail: broken ? "The packed data is damaged \(whereIn(at))." : "Cut off: the end of the file is missing.",
@@ -1038,6 +1067,9 @@ enum IntegrityChecker {
             }
             let t = try r.bytes(at: p + consumed, count: 8)
             guard t.count == 8, t.le32(0) == crc, t.le32(4) == UInt32(truncatingIfNeeded: length) else {
+                if secondOpinion("/usr/bin/gzip", ["-t"], stdin: r.path) {
+                    return .good(shape, "Unpacked in full (confirmed by gzip)")
+                }
                 return IntegrityFinding(verdict: .damaged, format: shape, method: "Unpacked in full",
                                         detail: t.count < 8 ? "Cut off: the end of the file is missing." : "Its contents changed: the built-in checksum doesn't match.",
                                         damageOffset: p + consumed)
@@ -1112,5 +1144,64 @@ enum IntegrityChecker {
         if messages == ["ok"] { return .good(shape, "Database integrity check") }
         return IntegrityFinding(verdict: .damaged, format: shape, method: "Database integrity check",
                                 detail: "The database is damaged: \(messages.first ?? "unknown problem").")
+    }
+}
+
+// MARK: - Salvage
+
+enum Salvage {
+    struct Failure: LocalizedError {
+        let text: String
+        var errorDescription: String? { text }
+    }
+
+    /// Saves the part of a damaged picture that still decodes, as "Name (salvaged).jpg" beside it.
+    /// The original is never changed. Rows where decoding gave up (flat grey at the bottom) are cut off.
+    /// Returns the new file's path and how much of the picture's height survived.
+    static func picture(_ path: String) throws -> (path: String, kept: Double) {
+        guard let data = FileManager.default.contents(atPath: path) else { throw Failure(text: "It couldn't be read.") }
+        let opts = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let src = CGImageSourceCreateWithData(data as CFData, opts), CGImageSourceGetCount(src) > 0,
+              let image = CGImageSourceCreateImageAtIndex(src, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+        else { throw Failure(text: "Nothing in it can be decoded, so there is nothing to salvage.") }
+        let w = image.width, h = image.height
+        guard w > 0, h > 0, let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                                 space: CGColorSpaceCreateDeviceRGB(),
+                                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
+              let raw = ctx.data else { throw Failure(text: "The picture is too large to salvage here.") }
+        ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let px = raw.bindMemory(to: UInt8.self, capacity: w * h * 4)
+        // The context's memory holds the top row first. Walk up from the bottom while rows are flat mid-grey.
+        func flatGrey(_ row: Int) -> Bool {
+            let base = row * w * 4
+            let r0 = Int(px[base]), g0 = Int(px[base + 1]), b0 = Int(px[base + 2])
+            guard abs(r0 - g0) <= 3, abs(g0 - b0) <= 3, (110...146).contains(g0) else { return false }
+            var x = 0
+            while x < w {
+                let i = base + x * 4
+                if abs(Int(px[i]) - r0) > 3 || abs(Int(px[i + 1]) - g0) > 3 || abs(Int(px[i + 2]) - b0) > 3 { return false }
+                x += max(1, w / 256)
+            }
+            return true
+        }
+        var keep = h
+        while keep > 1 && flatGrey(keep - 1) { keep -= 1 }
+        guard let cropped = image.cropping(to: CGRect(x: 0, y: 0, width: w, height: keep)) else {
+            throw Failure(text: "The readable part couldn't be cut out.")
+        }
+        let folder = (path as NSString).deletingLastPathComponent
+        let stem = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
+        var out = (folder as NSString).appendingPathComponent("\(stem) (salvaged).jpg")
+        var n = 2
+        while FileManager.default.fileExists(atPath: out) {
+            out = (folder as NSString).appendingPathComponent("\(stem) (salvaged \(n)).jpg")
+            n += 1
+        }
+        guard let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: out) as CFURL, "public.jpeg" as CFString, 1, nil) else {
+            throw Failure(text: "Couldn't write next to the original.")
+        }
+        CGImageDestinationAddImage(dest, cropped, [kCGImageDestinationLossyCompressionQuality: 0.95] as CFDictionary)
+        guard CGImageDestinationFinalize(dest) else { throw Failure(text: "Couldn't write next to the original.") }
+        return (out, Double(keep) / Double(h))
     }
 }
