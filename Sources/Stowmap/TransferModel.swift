@@ -26,7 +26,7 @@ enum ETA {
 
 /// One copy or check lined up in the queue.
 struct QueueJob: Identifiable {
-    enum Kind { case copy, check }
+    enum Kind { case copy, check, integrity, duplicates }
     enum State { case waiting, running, done, attention, stopped }
 
     let id = UUID()
@@ -54,6 +54,13 @@ struct QueueJob: Identifiable {
     var copy = ""
     var full = false
     var checkResult: CompareResult?
+
+    // Integrity and duplicates (run by their own screens, scheduled here)
+    var roots: [String] = []
+    var backups: [String] = []
+    var decode = false
+    var minSize: Int64 = 0
+    var isExternal: Bool { kind == .integrity || kind == .duplicates }
 
     var isFinished: Bool { state == .done || state == .attention || state == .stopped }
 }
@@ -193,6 +200,7 @@ final class JobRun: ObservableObject {
         switch job.kind {
         case .copy: run(copy: job)
         case .check: run(check: job)
+        case .integrity, .duplicates: break          // run by their own screens
         }
     }
 
@@ -474,6 +482,22 @@ final class TransferModel: ObservableObject {
     /// Jobs on separate hardware run together, up to this many.
     static let maxTogether = 3
 
+    /// Work another screen runs (Integrity, Duplicates) but this queue schedules.
+    struct Runner {
+        var start: @MainActor (QueueJob) -> Void
+        var stop: @MainActor () -> Void
+        var pause: (@MainActor () -> Void)?
+        var resume: (@MainActor () -> Void)?
+    }
+    struct ExternalState {
+        var line = ""
+        var speed: Double = 0
+        var eta: String?
+        var paused = false
+    }
+    var runners: [QueueJob.Kind: Runner] = [:]
+    @Published private(set) var external: [UUID: ExternalState] = [:]
+
     @Published var mode = 0                               // the new-job form: 0 copy, 1 check a copy
     @Published var showQueue = true                       // the queue column
 
@@ -508,16 +532,18 @@ final class TransferModel: ObservableObject {
 
     private var plans: [String: (plan: TransferPlan, at: Date, hidden: Bool)] = [:]
 
-    var isBusy: Bool { !runs.isEmpty }
+    var isBusy: Bool { !runs.isEmpty || !external.isEmpty }
+    /// A copy or copy check is running (Integrity and Duplicates have their own rail items).
+    var copyBusy: Bool { !runs.isEmpty }
     var busyFraction: Double { queueFraction }
 
     // MARK: queue
 
     var waitingCount: Int { queue.filter { $0.state == .waiting }.count }
-    var runningCount: Int { runs.count }
+    var runningCount: Int { runs.count + external.count }
     var countedJobs: [QueueJob] { queue.filter { $0.counted } }
     /// Bytes per second across every running job.
-    var totalSpeed: Double { runs.values.reduce(0) { $0 + $1.liveSpeed } }
+    var totalSpeed: Double { runs.values.reduce(0) { $0 + $1.liveSpeed } + external.values.reduce(0) { $0 + $1.speed } }
     var lastFinishedJob: QueueJob? {
         guard let id = lastFinishedID else { return nil }
         return queue.first { $0.id == id }
@@ -556,6 +582,9 @@ final class TransferModel: ObservableObject {
     private func devices(for job: QueueJob) -> Set<String> {
         var paths = job.sources.map(\.path) + job.dests.map(\.path)
         if job.kind == .check { paths += [job.original, job.copy] }
+        // A duplicate search mostly reads Stowmap's own maps, with small reads here and there,
+        // so it doesn't hold any drive. An integrity check reads its folders end to end.
+        if job.kind == .integrity { paths += job.roots }
         return Set(paths.map { Hardware.deviceKey(forPath: $0) })
     }
 
@@ -570,7 +599,7 @@ final class TransferModel: ObservableObject {
         }
         queue.append(job)
         showQueue = true
-        if wasIdle { inspectID = job.id }
+        if wasIdle && !job.isExternal { inspectID = job.id }
         advance()
     }
 
@@ -580,18 +609,25 @@ final class TransferModel: ObservableObject {
         var inUse = Set<String>()
         for j in queue where j.state == .running { inUse.formUnion(j.devices) }
         var held = Set<String>()
-        var active = runs.count
+        var active = runs.count + external.count
+        // Integrity and Duplicates each show one job at a time, so a second waits for the first.
+        var busyKinds = Set(queue.filter { $0.state == .running && $0.isExternal }.map(\.kind))
+        var heldKinds = Set<QueueJob.Kind>()
         for i in queue.indices where queue[i].state == .waiting {
             let d = queue[i].devices
-            if active < Self.maxTogether && d.isDisjoint(with: inUse) && d.isDisjoint(with: held) {
+            let kind = queue[i].kind
+            let kindFree = !queue[i].isExternal || (!busyKinds.contains(kind) && !heldKinds.contains(kind))
+            if active < Self.maxTogether && kindFree && d.isDisjoint(with: inUse) && d.isDisjoint(with: held) {
                 inUse.formUnion(d)
                 active += 1
+                if queue[i].isExternal { busyKinds.insert(kind) }
                 start(i)
             } else {
                 held.formUnion(d)
+                if queue[i].isExternal { heldKinds.insert(kind) }
             }
         }
-        if runs.isEmpty, queueStarted != nil {
+        if !isBusy, queueStarted != nil {
             queueStarted = nil
             queueETA = nil
             DockProgress.set(nil, for: "copy")
@@ -606,6 +642,17 @@ final class TransferModel: ObservableObject {
         queue[i].counted = true
         let job = queue[i]
         let id = job.id
+        if job.isExternal {
+            guard let runner = runners[job.kind] else {
+                queue[i].state = .stopped
+                queue[i].summary = "Couldn't start"
+                return
+            }
+            external[id] = ExternalState()
+            DockProgress.set(queueFraction, for: "copy")
+            runner.start(job)
+            return
+        }
         var want = 0
         if job.kind == .check, let a = expectedFiles?(job.original), let b = expectedFiles?(job.copy) { want = a + b }
         let run = JobRun(job: job, expectedCount: want)
@@ -644,9 +691,44 @@ final class TransferModel: ObservableObject {
         queueETA = ETA.text(started: queueStarted, fraction: f)
     }
 
+    /// Progress from a job another screen is running.
+    func externalProgress(_ id: UUID, fraction: Double, bytes: Int64, line: String, speed: Double, eta: String?, paused: Bool) {
+        guard external[id] != nil else { return }
+        external[id] = ExternalState(line: line, speed: speed, eta: eta, paused: paused)
+        update(id) { j in
+            j.fraction = fraction
+            if bytes > 0 { j.bytes = bytes }
+        }
+        refreshQueue()
+    }
+
+    /// A job another screen was running has ended.
+    func externalFinished(_ id: UUID, state: QueueJob.State, summary: String) {
+        guard external[id] != nil else { return }
+        external[id] = nil
+        update(id) { j in
+            j.state = state
+            j.summary = summary
+            j.fraction = state == .stopped ? j.fraction : 1
+        }
+        lastFinishedID = id
+        refreshQueue()
+        advance()
+    }
+
+    func waiting(_ kind: QueueJob.Kind) -> Int { queue.filter { $0.kind == kind && $0.state == .waiting }.count }
+
+    private func runner(for id: UUID) -> Runner? {
+        guard external[id] != nil, let job = queue.first(where: { $0.id == id }) else { return nil }
+        return runners[job.kind]
+    }
+
+    func canPause(_ id: UUID) -> Bool { runs[id]?.canPause ?? (runner(for: id)?.pause != nil) }
+    func isPaused(_ id: UUID) -> Bool { runs[id]?.isPaused ?? (external[id]?.paused ?? false) }
+
     /// Takes a job that hasn't started out of the queue, or clears a finished one from the list.
     func remove(_ id: UUID) {
-        guard runs[id] == nil else { return }
+        guard runs[id] == nil, external[id] == nil else { return }
         queue.removeAll { $0.id == id }
         if inspectID == id { inspectID = nil }
         advance()
@@ -657,10 +739,10 @@ final class TransferModel: ObservableObject {
         inspectID = nil
     }
 
-    func pause(_ id: UUID) { runs[id]?.pause() }
-    func resume(_ id: UUID) { runs[id]?.resume() }
+    func pause(_ id: UUID) { runs[id]?.pause(); runner(for: id)?.pause?() }
+    func resume(_ id: UUID) { runs[id]?.resume(); runner(for: id)?.resume?() }
     /// Stops one running job. Jobs waiting for its drives start next.
-    func stop(_ id: UUID) { runs[id]?.stop() }
+    func stop(_ id: UUID) { runs[id]?.stop(); runner(for: id)?.stop() }
 
     /// Stops every running job and everything waiting.
     func stopQueue() {
@@ -669,6 +751,27 @@ final class TransferModel: ObservableObject {
             queue[i].summary = "Not started"
         }
         for run in runs.values { run.stop() }
+        for id in external.keys { runner(for: id)?.stop() }
+    }
+
+    // MARK: integrity and duplicates
+
+    /// Lines up an integrity check. It starts at once unless a job is using the same drive.
+    func enqueueIntegrity(roots: [String], backups: [String], decode: Bool) {
+        let names = roots.map { ($0 as NSString).lastPathComponent }
+        var job = QueueJob(kind: .integrity, title: names.count == 1 ? "Check \(names[0])" : "Check \(names.count) folders",
+                           detail: "Integrity\(decode ? ", decoding every frame" : "")")
+        job.roots = roots
+        job.backups = backups
+        job.decode = decode
+        enqueue(job)
+    }
+
+    /// Lines up a duplicate search.
+    func enqueueDuplicates(minSize: Int64, scope: String) {
+        var job = QueueJob(kind: .duplicates, title: "Find duplicates", detail: "\(scope)  ·  \(Fmt.bytes(minSize)) and up")
+        job.minSize = minSize
+        enqueue(job)
     }
 
     /// Back to an empty setup screen.

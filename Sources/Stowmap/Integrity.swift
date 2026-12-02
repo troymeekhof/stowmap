@@ -793,47 +793,58 @@ enum IntegrityChecker {
         }
         progress.set(activity: "Checking structure", format: shape)
         var declared = Int64(big ? h.be32(4) : h.le32(4)) + 8
-        var dataSize64: Int64?
         var byteRate: Int64 = 0
-        var off: Int64 = 12
-        var problem: String?
-        var at: Int64?
-        while off + 8 <= r.size {
-            let c = try r.bytes(at: off, count: 8)
-            guard c.count == 8, c.isTag(0) else {
-                if c.allSatisfy({ $0 == 0 }) && off >= declared { break }       // padding after the end
-                problem = "The file's structure breaks \(whereIn(off))."
-                at = off
-                break
-            }
-            let id = c.fourcc(0)
-            var size = Int64(big ? c.be32(4) : c.le32(4))
-            if id == "ds64" {
-                let d = try r.bytes(at: off + 8, count: 16)
-                if d.count == 16 { declared = Int64(d.le64(0)) + 8; dataSize64 = Int64(d.le64(8)) }
-            }
-            if id == "data" && size == 0xFFFF_FFFF, let d = dataSize64 { size = d }
-            if id == "fmt " {
-                let f = try r.bytes(at: off + 8, count: 16)
-                if f.count == 16 {
-                    let rate = Int(f.le32(4)), bits = Int(f.le16(14))
-                    byteRate = Int64(f.le32(8))
-                    shape = "WAV · \(rate / 1000 > 0 ? "\(rate / 1000) kHz" : "\(rate) Hz") · \(bits)-bit"
-                    progress.set(format: shape)
+        // Walks the chunks. Standard RIFF/IFF pads odd-sized chunks to an even length; not every
+        // writer does (After Effects among them), so the walk is tried both ways.
+        func walk(pad: Bool) throws -> (problem: String?, at: Int64?) {
+            var dataSize64: Int64?
+            var off: Int64 = 12
+            while off + 8 <= r.size {
+                let c = try r.bytes(at: off, count: 8)
+                guard c.count == 8, c.isTag(0) else {
+                    if c.allSatisfy({ $0 == 0 }) && off >= min(declared, r.size) - 8 { break }       // padding after the end
+                    return ("The file's structure breaks \(whereIn(off)).", off)
                 }
-            }
-            let end = off + 8 + size + (size & 1)
-            if off + 8 + size > r.size {
-                at = off
-                if (id == "data" || id == "SSND") && byteRate > 0 {
-                    let missing = Double(off + 8 + size - r.size) / Double(byteRate)
-                    problem = "Cut off: the last \(missing >= 60 ? clockTime(missing) : String(format: "%.1f s", missing)) of audio is missing."
-                } else {
-                    problem = "Cut off: the file is shorter than its own structure says (\(Fmt.bytes(off + 8 + size - r.size)) missing)."
+                let id = c.fourcc(0)
+                var size = Int64(big ? c.be32(4) : c.le32(4))
+                if id == "ds64" {
+                    let d = try r.bytes(at: off + 8, count: 16)
+                    if d.count == 16 { declared = Int64(d.le64(0)) + 8; dataSize64 = Int64(d.le64(8)) }
                 }
-                break
+                if id == "data" && size == 0xFFFF_FFFF, let d = dataSize64 { size = d }
+                if id == "fmt " {
+                    let f = try r.bytes(at: off + 8, count: 16)
+                    if f.count == 16 {
+                        let rate = Int(f.le32(4)), bits = Int(f.le16(14))
+                        byteRate = Int64(f.le32(8))
+                        shape = "WAV · \(rate / 1000 > 0 ? "\(rate / 1000) kHz" : "\(rate) Hz") · \(bits)-bit"
+                        progress.set(format: shape)
+                    }
+                }
+                if off + 8 + size > r.size {
+                    if (id == "data" || id == "SSND") && byteRate > 0 {
+                        let missing = Double(off + 8 + size - r.size) / Double(byteRate)
+                        return ("Cut off: the last \(missing >= 60 ? clockTime(missing) : String(format: "%.1f s", missing)) of audio is missing.", off)
+                    }
+                    return ("Cut off: the file is shorter than its own structure says (\(Fmt.bytes(off + 8 + size - r.size)) missing).", off)
+                }
+                off += 8 + size + (pad ? (size & 1) : 0)
             }
-            off = end
+            return (nil, nil)
+        }
+        var (problem, at) = try walk(pad: true)
+        if problem != nil {
+            let second = try walk(pad: false)
+            if second.problem == nil { problem = nil; at = nil }
+        }
+        // When the file is exactly as long as its own header says, it isn't cut off: a chunk layout
+        // Stowmap doesn't follow is its limitation, not damage.
+        let headerMatches = abs(declared - r.size) <= 1
+        var method = "Structure checked, every byte read"
+        if problem != nil && headerMatches && !(shape.hasPrefix("WAV") || shape == "AIFF") {
+            problem = nil
+            at = nil
+            method = "Length matches its header, every byte read"
         }
         if problem == nil && declared > r.size + 1 {
             problem = "Cut off: the file is \(Fmt.bytes(declared - r.size)) shorter than its header says."
@@ -844,7 +855,7 @@ enum IntegrityChecker {
         if let problem {
             return IntegrityFinding(verdict: .damaged, format: shape, method: "Structure checked", detail: problem, damageOffset: at)
         }
-        return .good(shape, "Structure checked, every byte read")
+        return .good(shape, method)
     }
 
     // MARK: ZIP (and formats built on it: Resolve .drp, Office, Keynote)

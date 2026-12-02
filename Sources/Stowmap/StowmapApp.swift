@@ -35,6 +35,18 @@ struct StowmapApp: App {
                 .onAppear {
                     transfer.expectedFiles = { [weak model] path in model?.fileCount(atPath: path) }
                     integrity.findOnDrives = { [weak model] names in model?.filesNamed(names) ?? [:] }
+                    // One queue for copies, copy checks, integrity checks and duplicate searches.
+                    integrity.queue = transfer
+                    model.queue = transfer
+                    transfer.runners[.integrity] = TransferModel.Runner(
+                        start: { [weak integrity] job in integrity?.begin(job) },
+                        stop: { [weak integrity] in integrity?.stop() },
+                        pause: { [weak integrity] in integrity?.pause() },
+                        resume: { [weak integrity] in integrity?.resume() })
+                    transfer.runners[.duplicates] = TransferModel.Runner(
+                        start: { [weak model] job in model?.runDuplicates(job) },
+                        stop: { [weak model] in model?.cancelDuplicates() },
+                        pause: nil, resume: nil)
                 }
         }
         .windowStyle(.hiddenTitleBar)

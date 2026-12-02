@@ -281,6 +281,7 @@ struct SearchView: View {
 
 struct DuplicatesView: View {
     @EnvironmentObject var model: AppModel
+    @EnvironmentObject var transfer: TransferModel
     @AppStorage("dupMinMB") private var minMB = 10
     @State private var expanded = Set<String>()
 
@@ -341,18 +342,23 @@ struct DuplicatesView: View {
                 if model.dupPhase == .running {
                     Button("Cancel") { model.cancelDuplicates() }.buttonStyle(QuietButtonStyle())
                 } else {
-                    Button { model.findDuplicates(minSize: Int64(minMB) * 1_000_000) } label: {
-                        Label(model.dupPhase == .done ? "Check Again" : "Find Duplicates",
-                              systemImage: "doc.on.doc.fill")
+                    if transfer.waiting(.duplicates) > 0 {
+                        Text("Waiting in the queue").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.textSecondary)
+                    } else {
+                        Button { model.findDuplicates(minSize: Int64(minMB) * 1_000_000) } label: {
+                            Label(transfer.isBusy ? "Add to Queue" : (model.dupPhase == .done ? "Check Again" : "Find Duplicates"),
+                                  systemImage: transfer.isBusy ? "text.badge.plus" : "doc.on.doc.fill")
+                        }
+                        .buttonStyle(GlowButtonStyle())
                     }
-                    .buttonStyle(GlowButtonStyle())
                 }
+                if !transfer.queue.isEmpty { QueueToggle() }
             }
             ToolProgressBar(fraction: model.dupPhase == .running ? model.dupProgress.fraction : model.verifyOverall,
                             active: model.dupPhase == .running || model.isVerifying)
             DupDriveChecklist()
 
-            Group {
+            WithQueue {
                 switch model.dupPhase {
                 case .idle: explainer
                 case .running: running

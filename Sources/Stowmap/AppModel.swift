@@ -789,8 +789,22 @@ final class AppModel: ObservableObject {
         findDuplicates(minSize: Int64(mb) * 1_000_000)
     }
 
+    /// The shared queue that schedules duplicate searches alongside copies and checks.
+    weak var queue: TransferModel?
+    private var dupJobID: UUID?
+
+    /// Lines the search up in the shared queue; it starts at once unless another search is running.
     func findDuplicates(minSize: Int64) {
+        guard let queue else { runDuplicates(minSize: minSize, job: nil); return }
+        queue.enqueueDuplicates(minSize: minSize, scope: dupScopeName)
+    }
+
+    /// Called by the queue when this search's turn comes.
+    func runDuplicates(_ job: QueueJob) { runDuplicates(minSize: job.minSize, job: job.id) }
+
+    private func runDuplicates(minSize: Int64, job: UUID?) {
         guard dupPhase != .running else { return }
+        dupJobID = job
         let roots = duplicateRoots()
         let filter = DupFilter(skipSystem: dupSkipSystem, ignored: dupIgnored)
         let scan = DuplicateScan()
@@ -802,7 +816,15 @@ final class AppModel: ObservableObject {
         dupTimer?.invalidate()
         dupTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
             let p = scan.snapshot()
-            Task { @MainActor in self?.dupProgress = p }
+            Task { @MainActor in
+                guard let self else { return }
+                self.dupProgress = p
+                if let id = self.dupJobID {
+                    let stage = p.total > 0 ? "Comparing files" : "Reading maps"
+                    let line = ["\(stage)  \(Fmt.pct(p.fraction))", self.dupETA].compactMap { $0 }.joined(separator: "  ·  ")
+                    self.queue?.externalProgress(id, fraction: p.fraction, bytes: 0, line: line, speed: 0, eta: self.dupETA, paused: false)
+                }
+            }
         }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let groups = DuplicateFinder.run(roots: roots, minSize: minSize, filter: filter, scan: scan)
@@ -872,6 +894,12 @@ final class AppModel: ObservableObject {
         dupScan = nil
         dupGroups = cancelled ? [] : groups
         dupPhase = cancelled ? .idle : .done
+        if let id = dupJobID {
+            let wasted = groups.reduce(Int64(0)) { $0 + $1.wasted }
+            let summary = cancelled ? "Stopped" : (groups.isEmpty ? "None found" : "\(Fmt.bytes(wasted)) to free in \(Fmt.count(dupMatches.count)) folders")
+            queue?.externalFinished(id, state: cancelled ? .stopped : .done, summary: summary)
+            dupJobID = nil
+        }
     }
 
     // MARK: verification (full read, one job at a time so a network share isn't flooded)

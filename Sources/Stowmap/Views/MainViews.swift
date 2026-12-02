@@ -83,7 +83,7 @@ struct TopTabs: View {
             item("Dupes", "doc.on.doc.fill", selected: model.pane == .duplicates,
                  busy: dupBusy, fraction: dupFraction, status: "Duplicates: " + dupStatus) { model.pane = .duplicates }
             item("Copy", "square.and.arrow.down.on.square.fill", selected: model.pane == .copy,
-                 busy: transfer.isBusy, fraction: transfer.busyFraction, status: "Copy & Verify: " + copyStatus) { model.pane = .copy }
+                 busy: transfer.copyBusy, fraction: transfer.busyFraction, status: "Copy & Verify: " + copyStatus) { model.pane = .copy }
             item("Integrity", "checkmark.shield.fill", selected: model.pane == .integrity,
                  busy: integrity.isBusy, fraction: integrity.phase == .running ? integrity.fraction : nil,
                  status: "Integrity: " + integrity.statusLine) { model.pane = .integrity }
@@ -140,10 +140,10 @@ struct TopTabs: View {
     }
 
     private var copyStatus: String {
-        if transfer.isBusy {
+        if transfer.copyBusy {
             let waiting = transfer.waitingCount
             let tail = waiting > 0 ? "\(waiting) waiting" : nil
-            if transfer.runningCount == 1, let run = transfer.runs.values.first {
+            if transfer.runs.count == 1, let run = transfer.runs.values.first {
                 let what: String
                 if run.kind == .check {
                     what = run.checkHashing ? "Checking  \(Fmt.pct(run.checkFraction))" : "Listing  \(Fmt.count(run.checkListed)) files"
@@ -155,7 +155,7 @@ struct TopTabs: View {
                 return [what, waiting > 0 ? transfer.queueETA : run.eta, tail].compactMap { $0 }.joined(separator: "  ·  ")
             }
             let mb = String(format: "%.0f MB/s", transfer.totalSpeed / 1_000_000)
-            return ["\(transfer.runningCount) jobs  ·  \(Fmt.pct(transfer.queueFraction))  ·  \(mb)", transfer.queueETA, tail]
+            return ["\(transfer.runs.count) jobs  ·  \(Fmt.pct(transfer.queueFraction))  ·  \(mb)", transfer.queueETA, tail]
                 .compactMap { $0 }.joined(separator: "  ·  ")
         }
         if let last = transfer.lastFinishedJob { return last.summary }

@@ -94,6 +94,17 @@ enum IntegrityTests {
         expect(judge(save("good.wav", wav)), .good, "integrity: a clean WAV passes")
         expect(judge(save("cut.wav", Array(wav.prefix(wav.count / 2)))), .damaged, "integrity: a cut-off WAV reports missing audio", contains: "audio")
 
+        // After Effects writes big-endian RIFX with odd-sized chunks and no padding byte.
+        var aep: [UInt8] = []
+        for (id, len) in [("head", 7), ("LIST", 301), ("Utf8", 13), ("LIST", 2000)] {
+            aep += Array(id.utf8)
+            aep += be32(len)
+            aep += (0..<len).map { UInt8(truncatingIfNeeded: $0 &* 3 | 1) }
+        }
+        let aepFile = cat([Array("RIFX".utf8), be32(aep.count + 4), Array("Egg!".utf8), aep])
+        expect(judge(save("project.aep", aepFile)), .good, "integrity: an After Effects project with unpadded chunks passes")
+        expect(judge(save("cut.aep", Array(aepFile.prefix(aepFile.count - 500)))), .damaged, "integrity: a cut-off After Effects project is found")
+
         // MARK: archives
 
         let zipBytes = zipArchive([("notes.txt", Array(String(repeating: "Brace Homes edit notes. ", count: 400).utf8), false),

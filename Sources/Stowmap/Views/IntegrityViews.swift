@@ -6,6 +6,7 @@ import AppKit
 
 struct IntegrityView: View {
     @EnvironmentObject var integrity: IntegrityModel
+    @EnvironmentObject var transfer: TransferModel
 
     private var subtitle: String {
         let s = integrity.snap
@@ -29,11 +30,16 @@ struct IntegrityView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            ToolHeader(title: "Integrity", subtitle: subtitle) { trailing }
-            switch integrity.phase {
-            case .setup: IntegritySetup()
-            case .running: IntegrityRunning()
-            case .done: IntegrityResults()
+            ToolHeader(title: "Integrity", subtitle: subtitle) {
+                trailing
+                if !transfer.queue.isEmpty { QueueToggle() }
+            }
+            WithQueue {
+                switch integrity.phase {
+                case .setup: IntegritySetup()
+                case .running: IntegrityRunning()
+                case .done: IntegrityResults()
+                }
             }
         }
         .padding(.horizontal, 22).padding(.top, 30).padding(.bottom, 18)
@@ -68,6 +74,13 @@ struct IntegrityView: View {
 
 private struct IntegritySetup: View {
     @EnvironmentObject var integrity: IntegrityModel
+    @EnvironmentObject var transfer: TransferModel
+
+    private var waitingNote: String {
+        let n = transfer.waiting(.integrity)
+        if n > 0 { return "\(n) check\(n == 1 ? "" : "s") waiting in the queue: each starts when its drive is free." }
+        return "Nothing in the folders is changed. Files are only read."
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -107,11 +120,13 @@ private struct IntegritySetup: View {
 
             Spacer(minLength: 0)
             HStack {
-                Text("Nothing in the folders is changed. Files are only read.")
+                Text(waitingNote)
                     .font(.system(size: 11.5)).foregroundStyle(Theme.textSecondary)
                 Spacer()
                 Button { integrity.start() } label: {
-                    Label("Check Files", systemImage: "checkmark.shield.fill").font(.system(size: 14, weight: .semibold))
+                    Label(transfer.isBusy ? "Add to Queue" : "Check Files",
+                          systemImage: transfer.isBusy ? "text.badge.plus" : "checkmark.shield.fill")
+                        .font(.system(size: 14, weight: .semibold))
                 }
                 .buttonStyle(GlowButtonStyle())
                 .disabled(integrity.roots.isEmpty)

@@ -853,6 +853,34 @@ private struct CopyDoneView: View {
 
 // MARK: - Check a copy
 
+/// Shows or hides the shared queue column (copies, checks, integrity checks, duplicate searches).
+struct QueueToggle: View {
+    @EnvironmentObject var transfer: TransferModel
+    var body: some View {
+        Button { withAnimation(.easeOut(duration: 0.2)) { transfer.showQueue.toggle() } } label: {
+            Label(transfer.isBusy && !transfer.showQueue ? "Queue \(Fmt.pct(transfer.queueFraction))" : "Queue",
+                  systemImage: "sidebar.right")
+        }
+        .buttonStyle(QuietButtonStyle(tint: transfer.showQueue ? Theme.cyan : .white))
+        .help(transfer.showQueue ? "Hide the queue" : "Show the queue")
+    }
+}
+
+/// A page's content with the shared queue column beside it, when there is anything in the queue.
+struct WithQueue<Content: View>: View {
+    @EnvironmentObject var transfer: TransferModel
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            content().frame(maxWidth: .infinity, maxHeight: .infinity)
+            if transfer.showQueue && !transfer.queue.isEmpty {
+                QueueColumn().frame(width: 264)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+    }
+}
+
 /// Elapsed time as 4:07 or 1:02:45.
 private func clock(since start: Date) -> String {
     let t = max(0, Int(Date().timeIntervalSince(start)))
@@ -1202,8 +1230,9 @@ private struct JobDetail: View {
 }
 
 /// The queue beside the page: overall progress and one row per job with its own bar.
-private struct QueueColumn: View {
+struct QueueColumn: View {
     @EnvironmentObject var transfer: TransferModel
+    @EnvironmentObject var model: AppModel
 
     var body: some View {
         let busy = transfer.isBusy
@@ -1287,13 +1316,16 @@ private struct QueueColumn: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(selected ? 0.10 : 0.035)))
         .contentShape(Rectangle())
-        .onTapGesture { transfer.inspectID = job.id }
+        .onTapGesture { open(job) }
     }
 
     private func line(_ job: QueueJob) -> String {
         switch job.state {
         case .waiting: return "Waiting  ·  " + job.detail
         case .running:
+            if let ext = transfer.external[job.id] {
+                return ext.line.isEmpty ? Fmt.pct(job.fraction) : ext.line
+            }
             guard let run = transfer.runs[job.id] else { return Fmt.pct(job.fraction) }
             let mb = run.liveSpeed > 0 ? String(format: "%.0f MB/s", run.liveSpeed / 1_000_000) : nil
             return [Fmt.pct(job.fraction), mb, run.eta].compactMap { $0 }.joined(separator: "  ·  ")
@@ -1301,10 +1333,29 @@ private struct QueueColumn: View {
         }
     }
 
+    /// Shows a job in full: copies on this page, integrity checks and duplicate searches on theirs.
+    private func open(_ job: QueueJob) {
+        withAnimation(.easeOut(duration: 0.18)) {
+            switch job.kind {
+            case .integrity: model.pane = .integrity
+            case .duplicates: model.pane = .duplicates
+            case .copy, .check:
+                transfer.inspectID = job.id
+                model.pane = .copy
+            }
+        }
+    }
+
     private func symbol(_ job: QueueJob) -> String {
         switch job.state {
         case .waiting: return "clock"
-        case .running: return job.kind == .copy ? "arrow.right.circle.fill" : "checklist"
+        case .running:
+            switch job.kind {
+            case .copy: return "arrow.right.circle.fill"
+            case .check: return "checklist"
+            case .integrity: return "checkmark.shield.fill"
+            case .duplicates: return "doc.on.doc.fill"
+            }
         case .done: return "checkmark.circle.fill"
         case .attention: return "exclamationmark.triangle.fill"
         case .stopped: return "stop.circle"

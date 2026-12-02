@@ -102,8 +102,28 @@ final class IntegrityModel: ObservableObject {
 
     // MARK: run
 
+    /// The shared queue that schedules checks alongside copies and duplicate searches.
+    weak var queue: TransferModel?
+    private var jobID: UUID?
+
+    /// Lines the check up in the shared queue; it starts at once unless its drive is busy.
     func start() {
-        guard phase != .running, !roots.isEmpty else { return }
+        guard !roots.isEmpty else { return }
+        guard let queue else { begin(roots: roots, backups: backups, decode: decode, job: nil); return }
+        queue.enqueueIntegrity(roots: roots, backups: backups, decode: decode)
+        if phase != .running && jobID == nil && queue.waiting(.integrity) > 0 {
+            message = "Added to the queue. It starts when the drive it reads is free."
+        }
+    }
+
+    /// Called by the queue when this check's turn comes.
+    func begin(_ job: QueueJob) { begin(roots: job.roots, backups: job.backups, decode: job.decode, job: job.id) }
+
+    private func begin(roots: [String], backups: [String], decode: Bool, job: UUID?) {
+        guard phase != .running else { return }
+        self.roots = roots
+        self.backups = backups
+        jobID = job
         let s = IntegrityScan(options: CheckOptions(decode: decode))
         scan = s
         items = []
@@ -122,7 +142,6 @@ final class IntegrityModel: ObservableObject {
         filter = .all
         snap = IntegrityScan.Snapshot()
         phase = .running
-        DockProgress.set(0, for: "integrity")
         expected = Hardware.expected(forPath: roots[0])
         rootName = (roots[0] as NSString).lastPathComponent
         if let v = (try? URL(fileURLWithPath: roots[0]).resourceValues(forKeys: [.volumeNameKey]))?.volumeName { rootName = v }
@@ -174,7 +193,10 @@ final class IntegrityModel: ObservableObject {
             judgeLimit(st, stall: s.meter.takeStall())
         }
         snap = st
-        DockProgress.set(st.fraction, for: "integrity")
+        if let id = jobID {
+            queue?.externalProgress(id, fraction: st.fraction, bytes: st.bytesTotal, line: statusLine, speed: speed,
+                                    eta: eta, paused: st.paused)
+        }
     }
 
     /// Whole-run graph: neighbours are averaged together as it grows, so it always fits.
@@ -258,8 +280,12 @@ final class IntegrityModel: ObservableObject {
         speed = 0
         eta = nil
         phase = .done
-        DockProgress.set(nil, for: "integrity")
-        NSApp.requestUserAttention(.informationalRequest)
+        if let id = jobID {
+            let stopped = snap.phase == .stopped
+            queue?.externalFinished(id, state: stopped ? .stopped : (problems.isEmpty ? .done : .attention),
+                                    summary: stopped ? "Stopped" : statusLine)
+            jobID = nil
+        }
         filter = problems.isEmpty ? .all : .problems
         NSSound(named: problems.isEmpty ? "Glass" : "Basso")?.play()
         if !problems.isEmpty { huntCopies() }
