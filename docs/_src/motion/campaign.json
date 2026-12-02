@@ -1,6 +1,6 @@
 {
  "project": "stowmap-launch",
- "version": "1.3.0",
+ "version": "1.6.0",
  "fps": 30,
  "brand": {
   "name": "Stowmap",
@@ -112,12 +112,13 @@
    "h": 994,
    "dur": 12.6,
    "beats": [
-    "sources and two destinations chosen",
-    "Start Copy",
-    "ring fills, speed graph draws",
-    "Verifying",
-    "All files verified",
-    "New Copy resets"
+    "a copy to LaCie 5TB Shuttle is already running in the queue",
+    "Add to Queue",
+    "second job starts at once on other drives",
+    "ring fills, queue ring follows",
+    "first job finishes, then the second",
+    "all verified",
+    "New Copy"
    ]
   },
   "dups": {
@@ -129,6 +130,33 @@
     "folder rows appear",
     "one row verifies",
     "collect one side"
+   ]
+  },
+  "integrity": {
+   "w": 1200,
+   "h": 994,
+   "dur": 14,
+   "beats": [
+    "a folder is checked",
+    "ring and graph fill",
+    "a damaged clip appears (red row)",
+    "finished",
+    "open the row: good copy on Cold Storage",
+    "Replace with This Copy",
+    "row turns green: Restored",
+    "Check Again (loop)"
+   ]
+  },
+  "queue": {
+   "w": 1200,
+   "h": 994,
+   "dur": 12,
+   "beats": [
+    "Start Copy to Footage SSD",
+    "Integrity on the NAS added: runs beside it",
+    "Duplicate search added: waits for the copy's drives",
+    "copy finishes, the search starts",
+    "Dock bar fills"
    ]
   }
  },
@@ -266,6 +294,30 @@
     "frac": null,
     "sub": "~/Documents/Client Deliveries",
     "scanned": true,
+    "head": ""
+   },
+   "lacie": {
+    "name": "LaCie 5TB Shuttle",
+    "icon": "usb",
+    "frac": 0.71,
+    "sub": "1.43 TB free of 5 TB",
+    "scanned": false,
+    "head": ""
+   },
+   "cli": {
+    "name": "02_CLIENTS",
+    "icon": "network",
+    "frac": null,
+    "sub": "Studio NAS",
+    "scanned": false,
+    "head": ""
+   },
+   "cold": {
+    "name": "Cold Storage",
+    "icon": "hard-drives",
+    "frac": 0.66,
+    "sub": "",
+    "scanned": false,
     "head": ""
    }
   },
@@ -616,6 +668,208 @@
      "per": 2.8,
      "files": "112"
     }
+   ]
+  },
+  "queue": {
+   "card": {
+    "title": "Copy Card 04",
+    "detail": "48.2 GB to LaCie 5TB Shuttle  ·  xxHash64  ·  verifying",
+    "from": "mac",
+    "to": "lacie"
+   },
+   "copy": {
+    "title": "Copy 6 items",
+    "detail": "312 GB to Archive 8TB, Studio NAS  ·  xxHash64  ·  verifying"
+   },
+   "ssd": {
+    "title": "Copy A-Cam",
+    "detail": "148.6 GB to Footage SSD  ·  xxHash64  ·  verifying",
+    "summary": "412 files verified"
+   },
+   "integ": {
+    "title": "Check 20261103 Brace Homes",
+    "detail": "Integrity"
+   },
+   "dups": {
+    "title": "Find duplicates",
+    "detail": "Macintosh HD, Footage SSD  ·  10 MB and up"
+   }
+  },
+  "integ": {
+   "folder": "20261103 Brace Homes",
+   "files": 1284,
+   "gb": 836,
+   "base": "02_CLIENTS/2026/20261103 Brace Homes/",
+   "bad": [
+    "A003_C004_1103QH.mov",
+    "A-Cam/Card 02",
+    "ProRes 422 HQ",
+    "18.7 GB"
+   ],
+   "badLive": "Frames 2,114–2,160 are zeros, the first at 1:28",
+   "badShort": "47 frames are zeros",
+   "others": [
+    [
+     "bad",
+     "B001_C002_1103.mov",
+     "B-Cam/Card 01",
+     "ProRes 422 HQ",
+     "9.62 GB",
+     "Cut off: 212 frames point past the end of the file"
+    ],
+    [
+     "sus",
+     "Interview_cam2.mxf",
+     "Interview/Cam 2",
+     "XAVC Intra",
+     "41.3 GB",
+     "No footer: recording may have stopped early"
+    ]
+   ],
+   "good": [
+    [
+     "ok",
+     "A003_C003_1103QH.mov",
+     "A-Cam/Card 02",
+     "ProRes 422 HQ",
+     "22.4 GB",
+     "Every frame parsed"
+    ],
+    [
+     "list",
+     "A002_C011_1103KL.mov",
+     "A-Cam/Card 01",
+     "ProRes 422 HQ",
+     "16.1 GB",
+     "Matches checksum list (Silverstack, 3 Nov)"
+    ],
+    [
+     "ok",
+     "A002_C010_1103KL.mov",
+     "A-Cam/Card 01",
+     "ProRes 422 HQ",
+     "11.9 GB",
+     "Every frame parsed"
+    ],
+    [
+     "list",
+     "A002_C009_1103KL.mov",
+     "A-Cam/Card 01",
+     "ProRes 422 HQ",
+     "27.5 GB",
+     "Matches checksum list (Silverstack, 3 Nov)"
+    ],
+    [
+     "ok",
+     "Interview_cam1.mxf",
+     "Interview/Cam 1",
+     "XAVC Intra",
+     "38.8 GB",
+     "Every frame parsed"
+    ],
+    [
+     "ok",
+     "Room_tone_02.wav",
+     "Audio/Zoom F6",
+     "WAV",
+     "212 MB",
+     "Every frame parsed"
+    ],
+    [
+     "ok",
+     "A002_C008_1103KL.mov",
+     "A-Cam/Card 01",
+     "ProRes 422 HQ",
+     "19.2 GB",
+     "Every frame parsed"
+    ],
+    [
+     "list",
+     "A002_C007_1103KL.mov",
+     "A-Cam/Card 01",
+     "ProRes 422 HQ",
+     "24.6 GB",
+     "Matches checksum list (Silverstack, 3 Nov)"
+    ],
+    [
+     "ok",
+     "B001_C001_1103.mov",
+     "B-Cam/Card 01",
+     "ProRes 422 HQ",
+     "12.3 GB",
+     "Every frame parsed"
+    ],
+    [
+     "ok",
+     "Room_tone_01.wav",
+     "Audio/Zoom F6",
+     "WAV",
+     "198 MB",
+     "Every frame parsed"
+    ],
+    [
+     "ok",
+     "A002_C006_1103KL.mov",
+     "A-Cam/Card 01",
+     "ProRes 422 HQ",
+     "8.41 GB",
+     "Every frame parsed"
+    ],
+    [
+     "list",
+     "A002_C005_1103KL.mov",
+     "A-Cam/Card 01",
+     "ProRes 422 HQ",
+     "30.1 GB",
+     "Matches checksum list (Silverstack, 3 Nov)"
+    ]
+   ],
+   "current": [
+    [
+     "A007_C012_1103XY.mov",
+     "38.2 GB",
+     4312
+    ],
+    [
+     "A007_C013_1103XY.mov",
+     "21.6 GB",
+     2440
+    ],
+    [
+     "B002_C004_1103.mov",
+     "14.9 GB",
+     1688
+    ],
+    [
+     "A007_C014_1103XY.mov",
+     "29.3 GB",
+     3304
+    ],
+    [
+     "Interview_cam3.mxf",
+     "44.0 GB",
+     5010
+    ],
+    [
+     "A008_C001_1103XY.mov",
+     "17.5 GB",
+     1980
+    ],
+    [
+     "A008_C002_1103XY.mov",
+     "26.7 GB",
+     3015
+    ]
+   ],
+   "good_copy": [
+    "cold",
+    "/2026/Brace Homes/A003_C004_1103QH.mov",
+    "Passes every check. Differs from the damaged file only where it is damaged (1 place, 48 MB)."
+   ],
+   "bad_copy": [
+    "lacie",
+    "/Brace Homes/A-Cam/Card 02/A003_C004_1103QH.mov",
+    "Frames 2,114–2,160 are zeros here too."
    ]
   }
  }

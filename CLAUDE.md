@@ -35,7 +35,8 @@ Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Sc
   "network" for any share) are free, up to `maxTogether`; a job never jumps an earlier one waiting for the
   same device. The queue is a column beside the form; picking a job shows it in full. `DockProgress` draws
   the queue bar on the Dock icon. Listing uses `DirLister.bulk`, a level at a time in parallel.
-- Icon rail (`TopTabs`, MainViews.swift) down the left edge: Drives / Duplicates / Copy & Verify, each with a progress ring.
+- Rail (`TopTabs`, MainViews.swift), 104 pt, two groups: Storage (Disk Map, with Duplicates under it) and File tools
+  (Copy & Verify, Integrity); larger tiles, names always shown, a progress ring around a busy tile.
   The sidebar is drives only. Duplicates has a tick box per scanned drive (`dupExcluded`).
 - Integrity (Integrity.swift, IntegrityMedia.swift, IntegrityScan.swift, IntegrityModel.swift,
   Views/IntegrityViews.swift): checks every file under chosen folders. Order: checksum list (MHL 1.x,
@@ -87,6 +88,9 @@ Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Sc
 
 `docs/` is published to GitHub Pages by `pages.yml` (via the `gh-pages` branch). Static, no build step.
 Copy must pass the `banned` skill; no competitor names (`docs/_src/check.py` enforces it).
+**Standing rule from Troy:** every change to the app's function or layout also updates the website in the
+same round: page copy, FAQ and JSON-LD, `llms.txt`, and any stills (`docs/assets/img`, from `design/shots`)
+and videos (`docs/_src/motion`) that show the changed screens. Keep `design/` in step with the app first.
 
 ## Possible follow-ups
 

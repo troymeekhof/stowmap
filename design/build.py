@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Builds design/interface.html: the interface design for Stowmap (source of truth for the SwiftUI views).
-States: ?s=map | tree | types | largest | scanning | idle | search | duplicates | copy-setup | copy-running | copy-pace | copy-done | check-copy.  Icons: Phosphor (fill), inlined."""
+States: ?s=map | tree | types | largest | scanning | idle | search | duplicates | copy-setup | copy-running | copy-pace | queue | copy-done | check-copy.
+Window: the 104 px rail (rail.py); the drive sidebar only on Disk Map pages and Search.  Icons: Phosphor (fill), inlined."""
 import math, os, sys, html
 import rail as RAIL
 
@@ -167,7 +168,7 @@ def map_state():
     center = (f'<div class="center"><div class="cl" style="color:{PAL[hot]}">{hn}</div><div class="cv">{gb(hv)}</div>'
               f'<div class="cs">{pct(hv/TOTAL)} of this folder</div></div>')
     return (header() + tabs(0) + crumbs(["Macintosh HD", "Users", "alex"]) +
-            f'<div class="split"><div class="card dcard">{donut(items, hot=hot)}{center}</div>'
+            f'<div class="split"><div class="card dcard">{donut(items, size=268, thick=46, hot=hot)}{center}</div>'
             f'<div class="card list">{"".join(rows)}</div></div>' + collector())
 
 def tree_state():
@@ -205,7 +206,7 @@ def types_state():
             ("Audio", 27.9, "12,380", "music-notes"), ("Documents", 16.4, "38K", "file-text"), ("Everything Else", 25.7, "71K", "file")]
     tot = sum(v for _, v, _, _ in cats)
     items = [(v, CAT[n]) for n, v, _, _ in cats]
-    legend = "".join(f'<div class="lg"><i class="dot" style="background:{CAT[n]}"></i><span class="ric">{icon(ic)}</span><span class="ln">{n}</span><span class="lc">{c} files</span><span class="rs">{gb(v)}</span></div>'
+    legend = "".join(f'<div class="lg"><i class="dot" style="background:{CAT[n]}"></i><span class="ric">{icon(ic)}</span><span class="ln">{n}</span><span class="lc">{c}</span><span class="rs">{gb(v)}</span></div>'
                      for n, v, c, ic in cats)
     exts = [(".mov", "Video", "9,412", 151.2), (".braw", "Video", "1,204", 58.6), (".dylib", "Apps & Libraries", "31K", 44.8), (".dng", "Images", "22,810", 41.3),
             (".dmg", "Archives & Disk Images", "86", 29.4), (".mp4", "Video", "8,930", 24.1), (".psd", "Images", "1,117", 22.7), (".sqlite", "Code & Data", "2,406", 19.8),
@@ -218,7 +219,7 @@ def types_state():
                    for e, c, n, v in exts)
     center = f'<div class="center"><div class="cl dim">All files</div><div class="cv">{gb(tot)}</div><div class="cs">312 file types</div></div>'
     return (header() + tabs(2) +
-            f'<div class="split"><div class="card dcard col"><div class="dwrap">{donut(items, size=280, thick=48)}{center}</div><div class="legend">{legend}</div></div>'
+            f'<div class="split"><div class="card dcard col"><div class="dwrap">{donut(items, size=236, thick=42)}{center}</div><div class="legend">{legend}</div></div>'
             f'<div class="card list"><div class="ctitle">By extension</div>{rows}</div></div>')
 
 def largest_state():
@@ -319,12 +320,11 @@ def search_state():
             f'<div class="card list tree">{rows}</div>')
 
 def dup_state():
-    right = (f'<button class="quiet">{icon("hard-drives")}All drives{icon("caret-down","cd")}</button>'
-             f'<button class="quiet">{icon("sliders-horizontal")}Filters{icon("caret-down","cd")}</button>'
-             f'<button class="glow sm">{icon("copy")}Find Duplicates</button>')
+    right = (f'<span class="bmenu">{icon("funnel")}10 MB and up, 1 filter{icon("caret-down","cd")}</span>'
+             f'<button class="glow sm">{icon("copy")}Check Again</button>')
     SETS = [  # title, [(drive, path, collected)], GB per copy, files, verify state, expanded file sets
         ("11 Lakeshore Wedding", [("Footage SSD", "/2026/11 Lakeshore Wedding", True), ("Studio NAS", "/Projects/2026/11 Lakeshore Wedding", False)], 212.4, "682", ("done",), None),
-        ("10 Brand Film", [("Footage SSD", "/2026/10 Brand Film", False), ("Studio NAS", "/Projects/2026/10 Brand Film", False)], 99.6, "522", ("run", .64), None),
+        ("10 Brand Film", [("Footage SSD", "/2026/10 Brand Film", False), ("Studio NAS", "/Projects/2026/10 Brand Film", False)], 99.6, "522", ("idle",), None),
         ("Card 03", [("Macintosh HD", "/Users/alex/Movies/Imports/A-Cam Card 03", False), ("Footage SSD", "/2026/11 Lakeshore Wedding/A-Cam/Card 03", False)], 38.9, "6", ("idle",),
          [("A003_C001_1107KT.braw", 6.48), ("A003_C002_1107KT.braw", 6.48), ("A003_C003_1107KT.braw", 7.12), ("A003_C004_1107KT.braw", 6.31)]),
         ("Drone Raw", [("Macintosh HD", "/Users/alex/Movies/Drone Raw", False), ("Studio NAS", "/Projects/2026/11 Lakeshore Wedding/Drone", False)], 15.4, "84", ("idle",), None),
@@ -349,10 +349,30 @@ def dup_state():
     chips = f'<span class="chip">11 Lakeshore Wedding<em>on Footage SSD  ·  212.4 GB</em>{icon("x","x")}</span>'
     coll = (f'<div class="card coll">{icon("tray","tray")}<div class="ct"><small>Collector</small><b>1 item  ·  212.4 GB</b></div>'
             f'<div class="chips">{chips}</div><button class="quiet">Clear</button><button class="quiet red">{icon("trash")}Move to Trash</button></div>')
-    return (tool_head("Duplicates", "14 matching folders  ·  412.6 GB to free  ·  one copy of everything always stays", right) +
-            f'<div class="card list tree dups">{"".join(out)}</div>' + coll)
+    look = ('<div class="lookin"><div class="lkr"><span class="lkl">Look in</span>' + "".join(
+        f'<span class="lk{"" if on else " off"}">{icon("check-square") if on else '<i class="box"></i>'}<b>{d}</b><small>{ago}</small></span>'
+        for d, ago, on in [("Macintosh HD", "2m ago", True), ("Footage SSD", "1h ago", True), ("Studio NAS", "yesterday", True), ("Client Deliveries", "3d ago", False)]) +
+        '</div><div class="lkn">Not scanned, so not included: Archive 8TB</div></div>')
+    return (tool_head("Duplicates", "14 folder matches, 212 duplicated files. Keeping one copy of each would free 412.6 GB.", right) +
+            '<div class="tprog"></div>' + look + f'<div class="card list tree dups">{"".join(out)}</div>' + coll)
 
-MODE = lambda i: seg([icon("copy") + "Copy", icon("list-checks") + "Check a Copy"], i, "mode")
+def copy_right(mode=0, running=False, queue=None):
+    """Header controls on Copy & Verify: [Pause, Stop] while a job is shown, the New Copy / Check a Copy tabs, the Queue toggle.
+    queue: None = nothing running (plain "Queue"); a fraction = busy with the column hidden ("Queue 41%"); "open" = column shown (cyan)."""
+    h = ""
+    if running:
+        h += f'<button class="quiet">{icon("pause")}Pause</button><button class="quiet red">{icon("stop")}Stop</button>'
+    h += ('<div class="tabs gt">' + "".join(f'<div class="tab{" on" if i == mode else ""}">{icon(ic)}{n}</div>'
+                                           for i, (n, ic) in enumerate([("New Copy", "tray-arrow-down"), ("Check a Copy", "list-checks")])) + '</div>')
+    if queue == "open":
+        h += f'<button class="quiet cy">{icon("sidebar-simple")}Queue</button>'
+    elif queue is None:
+        h += f'<button class="quiet">{icon("sidebar-simple")}Queue</button>'
+    else:
+        h += f'<button class="quiet">{icon("sidebar-simple")}Queue {queue*100:.0f}%</button>'
+    return h
+
+MODE = lambda i: copy_right(i)
 
 def copy_setup_state():
     SRC = [("A-Cam", "/2026/11 Lakeshore Wedding", 148.6, "412 files"), ("B-Cam", "/2026/11 Lakeshore Wedding", 41.2, "186 files"),
@@ -375,7 +395,7 @@ def copy_setup_state():
             sw("Include hidden files", False) + sw("Write checksum list (MHL)", True) + '</div>')
     foot = (f'<div class="go"><div class="sum"><b>1,204 files  ·  312 GB to 2 destinations</b><span>Needs 624 GB. Both destinations have room.</span></div>'
             f'<button class="glow xl">{icon("shield-check")}Start Copy</button></div>')
-    return (tool_head("Copy &amp; Verify", "Copy to as many as three places and check every file.", MODE(0)) +
+    return (tool_head("Copy &amp; Verify", "Copy files to one or more drives and prove each copy with a checksum.", MODE(0)) +
             f'<div class="split">{left}{right}</div>' + opts + foot)
 
 def smooth(pts):
@@ -415,7 +435,7 @@ def spark(vals, w=574, h=124, vmax=470):
             f'<circle cx="{ex:.1f}" cy="{ey:.1f}" r="8" fill="rgba(64,217,255,.22)"/><circle cx="{ex:.1f}" cy="{ey:.1f}" r="4" fill="#40D9FF" stroke="#12121a" stroke-width="1.5"/></svg>')
 
 def bigring(copied, verified, center, done=False):
-    """260 px box. Outer track r116 w16 = copied (violet to cyan). Inner track r97 w8 = verified (green). Both start at 12 o'clock."""
+    """260 px box, used by the finished view. Outer track r116 w16, inner r97 w8 (green). Both start at 12 o'clock."""
     S, c, ro, ri = 260, 130, 116, 97
     Lo, Li = 2 * math.pi * ro, 2 * math.pi * ri
     _rid[0] += 1; u = _rid[0]
@@ -427,11 +447,26 @@ def bigring(copied, verified, center, done=False):
             f'<circle cx="{c}" cy="{c}" r="{ri}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="8"/>'
             f'{arc(ro, 16, Lo, copied, oc)}{arc(ri, 8, Li, verified, "#59E699")}</svg><div class="center">{center}</div></div>')
 
+def jobring(job, queue, phase="Copying"):
+    """200 pt, as CopyRunningView.ring: outer r90 w13 = this job (violet to cyan, soft violet glow), inner r74 w6 = whole queue (green)."""
+    S, c, ro, ri = 200, 100, 90, 74
+    Lo, Li = 2 * math.pi * ro, 2 * math.pi * ri
+    _rid[0] += 1; u = _rid[0]
+    arc = lambda r, w, L, f, col, extra="": (f'<circle cx="{c}" cy="{c}" r="{r}" fill="none" stroke="{col}" stroke-width="{w}" stroke-linecap="round" '
+                                              f'stroke-dasharray="{L*f:.1f} {L:.1f}" transform="rotate(-90 {c} {c})"{extra}/>')
+    center = (f'<div class="pv">{job*100:.0f}<em>%</em></div><div class="ph">{phase}</div>'
+              f'<div class="pq">Queue {queue*100:.0f}%</div>')
+    return (f'<div class="jring"><svg width="{S}" height="{S}" viewBox="0 0 {S} {S}"><defs><linearGradient id="jrg{u}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8C5CFF"/><stop offset="1" stop-color="#40D9FF"/></linearGradient>'
+            f'<filter id="jgl{u}" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="0" stdDeviation="5" flood-color="#8C5CFF" flood-opacity=".35"/></filter></defs>'
+            f'<circle cx="{c}" cy="{c}" r="{ro}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="13"/>'
+            f'<circle cx="{c}" cy="{c}" r="{ri}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="6"/>'
+            f'{arc(ro, 13, Lo, job, f"url(#jrg{u})", f" filter=\"url(#jgl{u})\"")}{arc(ri, 6, Li, queue, "#59E699")}</svg><div class="center">{center}</div></div>')
+
 def stat(label, value, sub):
     return f'<div class="st"><small>{label}</small><b>{value}</b><span>{sub}</span></div>'
 
 def lane(drive, path, copy, ver, l1, l2, tone=""):
-    return (f'<div class="lane">{tile(drive)}<div class="ln2"><b>{drive}</b><small>{path}</small></div>'
+    return (f'<div class="lane"><div class="vic" style="color:#40D9FF">{icon("hard-drive")}</div><div class="ln2"><b>{drive}</b><small>{path}</small></div>'
             f'<div class="lbars"><div class="meter copy"><i style="width:{copy*100:.0f}%"></i></div><div class="meter ver"><i style="width:{ver*100:.0f}%"></i></div></div>'
             f'<div class="lst"><b class="{tone}">{l1}</b><small>{l2}</small></div></div>')
 
@@ -448,37 +483,80 @@ FILES = [  # name, folder, GB, checksum, state
 ]
 
 def file_rows(rows, wide=True):
+    """Finished files. Wide (running view): icon · name · folder 120 · size 68 · checksum · state, as TransferFileRow."""
     out = []
     for n, p, v, hsh, state in rows:
-        mid = f'<small class="fp">{p}</small>' if wide else ""
+        mid = f'<small class="fp">{head_trunc(p, 24)}</small>' if wide else ""
         if state == "ok": tail = f'<span class="hash">{hsh}</span>{icon("check-circle","okc")}'
         else: tail = f'<span class="hash amber">Skipped</span>{icon("warning","warnc")}'
-        out.append(f'<div class="cfile{"" if wide else " narrow"}"><span class="ric" style="color:#8C5CFF">{icon("film-strip")}</span><span class="cn">{n}</span>{mid}<span class="rs">{gb(v)}</span>{tail}</div>')
+        out.append(f'<div class="cfile{" jf" if wide else " narrow"}"><span class="ric" style="color:#8C5CFF">{icon("file")}</span><span class="cn">{n}</span>{mid}<span class="rs">{gb(v)}</span>{tail}</div>')
     return "".join(out)
 
+def head_trunc(p, n):
+    parts = p.split("/")
+    while len("/".join(parts)) > n - 2 and len(parts) > 1: parts = parts[1:]
+    return p if len(parts) == len(p.split("/")) else "…/" + "/".join(parts)
+
+def job_view(J):
+    """CopyRunningView: hero card (ring, speed, key, whole-job graph, four cells), [pace note], destination lanes, file list."""
+    key = (f'<div class="key"><span><i class="kc"></i>Copied {J["job"]*100:.0f}%</span><span class="kw">whole job</span>'
+           f'<span><i class="kcy"></i>Verified {J["ver"]*100:.0f}%</span><span><i class="kv"></i>Queue {J["queue"]*100:.0f}%</span></div>')
+    hero = (f'<div class="card jrun">{jobring(J["job"], J["queue"])}<div class="rside">'
+            f'<div class="spd"><b>{J["speed"]}</b><span>MB/s</span><span class="grow"></span>{key}</div>'
+            f'{spark(J["vals"], J["gw"], 96, J["vmax"])}<div class="stats4 j">{J["stats"]}</div></div></div>')
+    note = f'<div class="pace">{icon("warning")}<span>{J["note"]}</span></div>' if J.get("note") else ""
+    lanes = f'<div class="card lanes">{"".join(lane(*l) for l in J["lanes"])}</div>'
+    nxt = "".join(f'<div class="cfile jn"><span class="ric">{icon("clock")}</span><span class="cn">{n}</span><div class="meter"><i style="width:0"></i></div>'
+                  f'<span class="rs">{gb(v)}</span><span class="nx">Next</span></div>' for n, v in J["next"])
+    cn, cv, cf = J["now"]
+    now = (f'<div class="cfile jn now"><span class="ric" style="color:#40D9FF">{icon("arrow-circle-right")}</span><span class="cn">{cn}</span>'
+           f'<div class="meter work"><i style="width:{cf*100:.0f}%"></i></div><span class="rs">{gb(cv)}</span><span class="nx cy">Copying {cf*100:.0f}%</span></div>')
+    files = (f'<div class="card list files"><div class="ctitle"><span>Files</span><em>{J["count"]}</em></div>{nxt}{now}{file_rows(J["done"])}</div>')
+    return hero + note + lanes + files
+
 def copy_running_state(pace=False):
-    center = '<div class="pv">41<em>%</em></div><div class="ph">Copying</div>'
+    stats = (stat("Copied", "128.4 GB", "of 312 GB") + stat("Files", "480", "of 1,204") +
+             (stat("Time left", "1 hr 22 min", "with verifying") if pace else stat("Time left", "12 min", "with verifying")) + stat("Elapsed", "5:31", "started 2:16 PM"))
     if pace:
-        speed, vals = "38", speed_series(end=38, slow=True)
-        stats = stat("Copied", "128.4 GB", "of 312 GB") + stat("Files", "480", "of 1,204") + stat("Time left", "1 h 22 min", "at this speed") + stat("Elapsed", "5:31", "started 2:16 PM")
-        lanes = (lane("Archive 8TB", "/2026", .41, .38, "Writing 38 MB/s", "Verified 452 of 480") +
-                 lane("Studio NAS", "/Projects/2026", .41, .19, "Writing 38 MB/s", "Verified 212 of 480", "amber"))
-        note = f'<div class="pace">{icon("warning")}<span>Studio NAS is writing at 38 MB/s. Shares on this connection usually manage about 110. Check the cable or port.</span></div>'
+        lanes = [("Archive 8TB", "/2026", .41, .38, "Writing 38 MB/s", "Verified 452 of 480"),
+                 ("Studio NAS", "/Projects/2026", .41, .19, "Writing 38 MB/s", "Verified 212 of 480", "amber")]
+        note = "Studio NAS is writing at 38 MB/s. Shares on this connection usually manage about 110. Check the cable or port."
     else:
-        speed, vals = "412", speed_series()
-        stats = stat("Copied", "128.4 GB", "of 312 GB") + stat("Files", "480", "of 1,204") + stat("Time left", "12 min", "with verifying") + stat("Elapsed", "5:31", "started 2:16 PM")
-        lanes = (lane("Archive 8TB", "/2026", .41, .38, "Writing 412 MB/s", "Verified 452 of 480") +
-                 lane("Studio NAS", "/Projects/2026", .41, .19, "Writing 398 MB/s", "Verified 212 of 480"))
-        note = ""
-    hero = (f'<div class="card run">{bigring(.41, .29, center)}<div class="rside">'
-            f'<div class="spd"><b>{speed}</b><span>MB/s</span><span class="grow"></span><div class="key"><span><i class="kc"></i>Copied 41%</span><span><i class="kv"></i>Verified 29%</span></div></div>'
-            f'{spark(vals)}<div class="stats4">{stats}</div></div></div>')
-    now = (f'<div class="cfile now"><span class="ric" style="color:#8C5CFF">{icon("film-strip")}</span><span class="cn">A003_C014_1107KT.braw</span>'
-           f'<div class="meter work"><i style="width:62%"></i></div><span class="rs">11.8 GB</span><span class="hash num">62%</span><span class="spin"></span></div>')
-    files = (f'<div class="card list files"><div class="ctitle"><span>Files</span><em>480 of 1,204</em></div>{now}{file_rows(FILES)}</div>')
-    ctl = f'<button class="quiet">{icon("pause")}Pause</button><button class="quiet red">{icon("stop")}Stop</button>'
-    return (tool_head("Copy &amp; Verify", "6 items from Footage SSD to Archive 8TB and Studio NAS  ·  xxHash64  ·  verifying each destination", ctl) +
-            hero + note + f'<div class="card lanes">{lanes}</div>' + files)
+        lanes = [("Archive 8TB", "/2026", .41, .38, "Writing 412 MB/s", "Verified 452 of 480"),
+                 ("Studio NAS", "/Projects/2026", .41, .19, "Writing 398 MB/s", "Verified 212 of 480")]
+        note = None
+    J = dict(job=.41, ver=.29, queue=.41, speed="38" if pace else "412", vals=speed_series(end=38, slow=True) if pace else speed_series(), vmax=470,
+             gw=792, stats=stats, lanes=lanes, note=note, count="480 of 1,204",
+             next=[("A003_C016_1107KT.braw", 8.77), ("A003_C015_1107KT.braw", 5.94)], now=("A003_C014_1107KT.braw", 11.8, .62), done=FILES[:7])
+    return (tool_head("Copy &amp; Verify", "Copy 6 items  ·  312 GB to Archive 8TB and Studio NAS  ·  xxHash64",
+                      copy_right(0, True, .41)) + job_view(J))
+
+def queue_column():
+    def row(ic, tint, title, line, bar=None, sel=False, x=True, tone=""):
+        b = f'<div class="meter work"><i style="width:{bar*100:.0f}%"></i></div>' if bar is not None else ""
+        xb = f'<span class="qx">{icon("x")}</span>' if x else ""
+        return (f'<div class="qrow{" on" if sel else ""}"><div class="q1"><span class="qi" style="color:{tint}">{icon(ic)}</span><b>{title}</b>{xb}</div>'
+                f'{b}<div class="ql {tone}">{line}</div></div>')
+    C, G, A, S = "#40D9FF", "#59E699", "#FFC74D", "rgba(255,255,255,.55)"
+    rows = (row("arrow-circle-right", C, "Copy 3 items", "41%  ·  318 MB/s  ·  about 9 min left", .41, True, False) +
+            row("shield-check", C, "Check 11 Lakeshore Wedding", "38%  ·  94 MB/s  ·  Studio NAS", .38, False, False) +
+            row("clock", S, "Copy 2 items", "Waiting  ·  99.6 GB to Studio NAS  ·  xxHash64") +
+            row("check-circle", G, "Find duplicates", "14 folder matches  ·  412.6 GB to free") +
+            row("warning", A, "Check 10 Brand Film", "4 missing, 2 different", tone="am") +
+            row("check-circle", G, "Copy Card 02", "1,204 files verified  ·  14 min 20 s") +
+            row("check-circle", G, "Check Brace Homes", "1,284 files  ·  3 need attention"))
+    return (f'<div class="card qcol"><div class="qh"><b>Queue</b><b class="g">45%</b><span class="grow"></span><button class="quiet red sm">Stop All</button></div>'
+            f'<div class="meter qbar"><i style="width:45%"></i></div><div class="qs">2 running, 1 waiting  ·  412 MB/s  ·  about 18 min left</div>'
+            f'<div class="qrows">{rows}</div></div>')
+
+def queue_state():
+    """Two jobs at once: a copy to Footage SSD (shown) and an integrity check on Studio NAS. Queue column open."""
+    stats = stat("Copied", "87.1 GB", "of 212.4 GB") + stat("Files", "280", "of 682") + stat("Time left", "9 min", "with verifying") + stat("Elapsed", "4:38", "started 2:16 PM")
+    J = dict(job=.41, ver=.34, queue=.45, speed="318", vals=speed_series(end=318), vmax=470, gw=514, stats=stats,
+             lanes=[("Footage SSD", "/Ingest/2026", .41, .34, "Writing 318 MB/s", "Verified 241 of 280")], count="280 of 682",
+             next=[("A003_C016_1107KT.braw", 8.77), ("A003_C015_1107KT.braw", 5.94)], now=("A003_C014_1107KT.braw", 11.8, .62), done=FILES[:7])
+    return (tool_head("Copy &amp; Verify", "Copy 3 items  ·  212.4 GB to Footage SSD  ·  xxHash64  ·  verifying", copy_right(0, True, "open")) +
+            f'<div class="wq"><div class="wqm">{job_view(J)}</div>{queue_column()}</div>')
 
 def copy_done_state():
     center = icon("check-fat", "bigcheck")
@@ -498,7 +576,7 @@ def copy_done_state():
             cl("Footage SSD 2026-11-17 1416.txt", "Plain text  ·  one line per file") + '</div>')
     done_files = [("A007_C031_1107KT.braw", "", 5.12, "1c6e9b40", "ok")] + [f for f in FILES if f[4] == "ok"] + [("A003_C004_1107KT.braw", "", 6.31, "ab02f7c3", "ok"), ("A003_C003_1107KT.braw", "", 7.12, "60d1e8b5", "ok")]
     right = f'<div class="card list files"><div class="ctitle"><span>Files</span><em>1,204 verified</em></div>{file_rows(done_files, False)}</div>'
-    return tool_head("Copy &amp; Verify", "Finished at 2:30 PM  ·  6 items from Footage SSD to 2 destinations", MODE(0)) + hero + f'<div class="split">{left}{right}</div>'
+    return tool_head("Copy &amp; Verify", "Copy 6 items  ·  312 GB to Archive 8TB and Studio NAS  ·  finished at 2:30 PM", MODE(0)) + hero + f'<div class="split">{left}{right}</div>'
 
 def check_copy_state():
     def well(label, d, p): return f'<div class="well"><small>{label}</small><div class="wl">{tile(d)}<div class="ln2"><b>{p.rsplit("/", 1)[1]}</b>{loc(d, p.rsplit("/", 1)[0])}</div></div></div>'
@@ -527,27 +605,31 @@ def check_copy_state():
             row("plus-circle", B, "Notes for colour.pdf", "Edit", "Not in the original", "1.2 MB", "file-text", "#FFC74D"))
     foot = (f'<div class="card coll">{icon("warning","tray")}<div class="ct"><small>Not complete yet</small><b>4 files are missing and 2 are different on Studio NAS</b></div>'
             f'<span class="grow"></span><button class="glow sm">{icon("copy")}Copy the missing files</button></div>')
-    return (tool_head("Copy &amp; Verify", "Checked 682 files in 3 min 12 s  ·  full check with xxHash64", MODE(1)) + setup + counters +
+    return (tool_head("Copy &amp; Verify", "Check 11 Lakeshore Wedding  ·  checked 682 files in 3 min 12 s with xxHash64", MODE(1)) + setup + counters +
             f'<div class="card list tree chkl">{rows}</div>' + foot)
 
 SCAN_ALL = dict(scans={"Footage SSD": (.58, "Scanning 58%  ·  862K files"), "Archive 8TB": (.12, "Scanning 12%  ·  96K files"),
                        "Studio NAS": (None, "Scanning  ·  213 GB mapped"), "Macintosh HD": "wait", "Client Deliveries": "wait"},
                 footer="Scanning 3 drives, 2 waiting")
-DUP_DONE = ("Duplicates", (None, "412.6 GB to free in 14 folders", "g"))
-STATES = {  # key: (body, sidebar arguments)
-    "map": (map_state, {}), "tree": (tree_state, {}), "types": (types_state, {}), "largest": (largest_state, {}),
-    "scanning": (scanning_state, dict(sel="Footage SSD", **SCAN_ALL)), "idle": (idle_state, dict(sel="Archive 8TB")),
-    "search": (search_state, dict(sel="Search", query="lakeshore")),
-    "duplicates": (dup_state, dict(sel="Duplicates", tools={"Duplicates": (.64, "Verifying 64%  ·  10 Brand Film", "cy")})),
-    "copy-setup": (copy_setup_state, dict(sel="Copy & Verify", tools=dict([DUP_DONE]))),
-    "copy-running": (copy_running_state, dict(sel="Copy & Verify", tools=dict([DUP_DONE, ("Copy & Verify", (.41, "Copying 41%  ·  412 MB/s", "cy"))]))),
-    "copy-pace": (lambda: copy_running_state(True), dict(sel="Copy & Verify", tools=dict([DUP_DONE, ("Copy & Verify", (.41, "Copying 41%  ·  38 MB/s", "cy"))]))),
-    "copy-done": (copy_done_state, dict(sel="Copy & Verify", tools=dict([DUP_DONE, ("Copy & Verify", (None, "1,204 files verified", "g"))]))),
-    "check-copy": (check_copy_state, dict(sel="Copy & Verify", tools=dict([DUP_DONE, ("Copy & Verify", (None, "4 missing, 2 different", "am"))]))),
+# key: (body, rail page, rail busy, sidebar arguments or None for a full-width tool page)
+STATES = {
+    "map": (map_state, "Disk Map", None, {}), "tree": (tree_state, "Disk Map", None, {}),
+    "types": (types_state, "Disk Map", None, {}), "largest": (largest_state, "Disk Map", None, {}),
+    "scanning": (scanning_state, "Disk Map", None, dict(sel="Footage SSD", **SCAN_ALL)),
+    "idle": (idle_state, "Disk Map", None, dict(sel="Archive 8TB")),
+    "search": (search_state, "Disk Map", None, dict(sel="Search", query="lakeshore")),
+    "duplicates": (dup_state, "Duplicates", None, None),
+    "copy-setup": (copy_setup_state, "Copy & Verify", None, None),
+    "copy-running": (copy_running_state, "Copy & Verify", {"Copy & Verify": .41}, None),
+    "copy-pace": (lambda: copy_running_state(True), "Copy & Verify", {"Copy & Verify": .41}, None),
+    "queue": (queue_state, "Copy & Verify", {"Copy & Verify": .45, "Integrity": .38}, None),
+    "copy-done": (copy_done_state, "Copy & Verify", None, None),
+    "check-copy": (check_copy_state, "Copy & Verify", None, None),
 }
 
-CSS = open(os.path.join(HERE, "interface.css")).read()
-pages = "".join(f'<section class="win" data-s="{k}">{sidebar(**kw)}<main class="main">{fn()}</main></section>' for k, (fn, kw) in STATES.items())
+CSS = open(os.path.join(HERE, "interface.css")).read() + RAIL.CSS
+pages = "".join(f'<section class="win{" tool" if kw is None else ""}" data-s="{k}">{RAIL.rail(icon, page, busy)}{sidebar(**kw) if kw is not None else ""}'
+                f'<main class="main">{fn()}</main></section>' for k, (fn, page, busy, kw) in STATES.items())
 doc = f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Stowmap interface design</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>{CSS}</style></head><body>
 <svg width="0" height="0" style="position:absolute"><defs><filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="0" stdDeviation="7" flood-color="#40D9FF" flood-opacity=".55"/></filter></defs></svg>

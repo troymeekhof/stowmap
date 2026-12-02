@@ -61,16 +61,10 @@
   const badge = (D, k) => `<span class="badge"><i style="color:${DRV[k]}">${icon(D.vols[k].icon)}</i>${esc(D.vols[k].name)}</span>`;
   const tile = (D, k) => `<div class="vic" style="color:${DRV[k]}">${icon(D.vols[k].icon)}</div>`;
   const loc = (D, k, path) => `<span class="loc">${badge(D, k)}<small>${esc(path)}</small></span>`;
-  // st.sel: 'dups' | 'copy' | null (then st.drive is selected). st.tools: { dups|copy: { frac, status, tone } }
+  // The drive sidebar (Disk Map only): brand, search, drive groups, footer. The window buttons live in the rail.
   function sidebar(st, D) {
-    let h = `<aside class="side"><div class="lights"><b></b><b></b><b></b></div><div class="brand"><img src="${D.icon}" alt=""><span>Stowmap</span></div>` +
-      `<div class="sbox">${icon('magnifying-glass')}<span class="q">Search all drives</span><kbd>⌘F</kbd></div><div class="tools">`;
-    for (const [k, name, ic, idle] of [['dups', 'Duplicates', 'copy', 'Find matching folders'], ['copy', 'Copy &amp; Verify', 'shield-check', 'Copy with checksums']]) {
-      const t = (st.tools || {})[k] || { status: idle, tone: '' }, on = st.sel === k ? ' on' : '';
-      const meter = t.frac != null ? `<div class="meter work"><i style="width:${f2(t.frac * 100)}%"></i></div>` : '';
-      h += `<div class="vol${on}" data-id="tool-${k}"${st.pressed === 'tool-' + k ? ' style="background:rgba(255,255,255,.14)"' : ''}><div class="vic">${icon(ic)}</div><div class="vtx"><div class="vn"><span>${name}</span></div>${meter}<div class="vs ${t.tone || ''}">${t.status}</div></div></div>`;
-    }
-    h += `</div><div class="vols">`;
+    let h = `<aside class="side"><div class="brand"><img src="${D.icon}" alt=""><span>Stowmap</span></div>` +
+      `<div class="sbox">${icon('magnifying-glass')}<span class="q">Search all drives</span><kbd>⌘F</kbd></div><div class="vols">`;
     for (const [title, keys] of D.groups) {
       h += `<div class="grp">${title}</div>`;
       for (const k of keys) {
