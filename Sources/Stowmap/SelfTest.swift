@@ -217,6 +217,8 @@ enum SelfTest {
         ProxyTests.run(base: base, check: check)
         // 16. The integrity report (PDF).
         IntegrityReportTests.run(base: base, check: check)
+        // 17. Card memory: offloaded cards remembered; safe to format only when every file is verified everywhere.
+        CardLedgerTests.run(base: base, check: check)
 
         print(failures == 0 ? "SELF-TEST PASSED" : "SELF-TEST FAILED: \(failures)")
         return failures == 0 ? 0 : 1

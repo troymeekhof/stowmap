@@ -373,6 +373,8 @@ final class JobRun: ObservableObject {
             state = .attention
             summary = "\(Fmt.count(s.problems.count)) need attention"
         }
+        // Card memory: remember which card files this job verified on every destination.
+        CardLedger.shared.recordFinished(engine: engine, dests: runDests, options: runOptions, stopped: s.phase == .stopped)
         if runOptions.report && s.phase != .stopped && !runDests.isEmpty {
             // The job stays in the queue as running (holding its drives) until the report is written.
             reportNote = "Writing the offload report…"
@@ -1147,6 +1149,32 @@ final class TransferModel: ObservableObject {
         job.bytes = bytes
         enqueue(job)
         queueProxies(after: job)
+        return job.id
+    }
+
+    /// Lines up a copy of an exact list of files (a card's new files); it's never listed again.
+    @discardableResult
+    func enqueueExact(plan: TransferPlan, source: String, dests: [String], options o: TransferOptions, title: String) -> UUID {
+        let items = dests.map { path -> DestItem in
+            var item = DestItem(path: path)
+            let rv = try? URL(fileURLWithPath: path).resourceValues(forKeys: [.volumeNameKey, .volumeTotalCapacityKey,
+                                                                              .volumeAvailableCapacityKey])
+            item.volumeName = rv?.volumeName ?? ""
+            item.total = Int64(rv?.volumeTotalCapacity ?? 0)
+            item.free = Int64(rv?.volumeAvailableCapacity ?? 0)
+            return item
+        }
+        let destText = items.map { $0.volumeName.isEmpty ? $0.name : $0.volumeName }.joined(separator: " and ")
+        var job = QueueJob(kind: .copy, title: title,
+                           detail: "\(Fmt.bytes(plan.totalBytes)) to \(destText)  ·  \(o.hash.title)  ·  \(verifyText(o.verify))")
+        job.options = o
+        job.sources = [SourceItem(path: source, files: plan.fileCount, bytes: plan.totalBytes, sized: true, isFolder: true)]
+        job.dests = items
+        job.destNames = items.map { $0.volumeName.isEmpty ? $0.name : "\($0.volumeName) · \($0.name)" }
+        job.bytes = plan.totalBytes * (o.verify == .off ? 1 : 2)
+        job.plan = plan
+        job.planAt = Date.distantFuture      // an exact list of files; never listed again
+        enqueue(job)
         return job.id
     }
 

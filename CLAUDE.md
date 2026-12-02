@@ -19,7 +19,7 @@ See the Files table in README.md. Key types:
 - `ScanStore`: per-volume saved index in `~/Library/Application Support/Stowmap/Index` (JSON + lzfse,
   entries under ~1 MB rolled up).
 
-## Features (as of 1.8)
+## Features (as of 1.9)
 
 Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Scan All Drives, Leave Feedback.
 - Maps (Map / Tree / File Types / Largest Files), Collector → Trash, or confirmed permanent delete on
@@ -67,6 +67,17 @@ Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Sc
   - Queue: `QueueJob.after` makes a job wait for another (proxies wait for their copy and are queued with it,
     `queueProxies`/`settleProxies`); right-click menu (pause, stop, reorder, Change Settings… for waiting copies);
     `queueSecondsLeft()` lays waiting jobs behind the drives they share.
+- 1.9:
+  - Card memory (CardLedger.swift, Views/CardLedgerViews.swift, SelfTestCardLedger.swift): JSON in Application
+    Support/Stowmap/CardLedger.json (≤100 cards, ≤150k files, ≤40 offloads per card). `JobRun.finished()` calls
+    `CardLedger.recordFinished` for every copy; `LedgerCore.records` keeps, per card volume (`CardDetect.isCardVolume`),
+    the files in every destination's manifest (verify not off), keyed by path from the card root; copies store the plan
+    rel (before NamePrefix). Recognised by volume UUID, else same name + ≥90% files by rel/size/mtime (then adopts the
+    new UUID). Checked on mount and at launch via OffloadAutomation's hooks; only camera cards (CardDetect.detect) or
+    drives offloaded mostly whole; destination drives skipped. `assess` stats copies on mounted destinations (15 s cap);
+    unplugged ones count from the ledger with a note. States: safe / partly / never / changed / missingCopies.
+    Banner on Copy & Verify (Offload New Files → `TransferModel.enqueueExact`, same layout/prefix/hash as the last
+    offload), sidebar badge, notification on mount unless a preset started or offered (`OffloadAutomation.hasActivity`).
 - Pace.swift: what each drive/link should manage; quiet notes only when a job is well under that.
 - Network shares are listed with `getattrlistbulk` (DirLister.bulk), falling back to readdir + stat.
 - `design/` is the visual source of truth (stageshow-ui mocks; see design/README.md).

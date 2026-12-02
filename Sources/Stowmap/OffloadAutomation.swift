@@ -48,14 +48,24 @@ final class OffloadAutomation: ObservableObject {
         t.onJobFinished = { [weak self] job in self?.jobFinished(job) }
         let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes]) ?? []
         for u in urls { inspect(u, allowAuto: false) }
+        CardLedger.shared.attach(t)
     }
 
-    func volumeMounted(_ url: URL) { inspect(url, allowAuto: true) }
+    func volumeMounted(_ url: URL) {
+        inspect(url, allowAuto: true)
+        CardLedger.shared.volumeMounted(url)         // card memory: safe to format, or what's new
+    }
 
     func volumeUnmounted(_ url: URL) {
         let path = url.standardizedFileURL.path
         prompts.removeAll { $0.volumePath == path }
         dismissed.remove(path)
+        CardLedger.shared.volumeUnmounted(url)
+    }
+
+    /// A preset is offloading this card, or offering to. Card memory stays quiet then.
+    func hasActivity(volume path: String) -> Bool {
+        isBusy(volume: path) || prompts.contains { $0.volumePath == path }
     }
 
     /// Looks at a drive off the main thread (reading a slow card's folders can take a moment).

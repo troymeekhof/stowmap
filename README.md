@@ -51,6 +51,10 @@ Stowmap checks for a new version once a day. Gear menu → **Check for Updates�
   settings as a preset. When a matching camera card is plugged in, Stowmap offers the preset, or starts it on
   its own. With Eject when verified, the card is ejected only after every file is verified on every
   destination, then you're told it's safe to format.
+- **Card memory.** Stowmap remembers every card it offloads and which files were verified on every
+  destination. Plug the card back in and it tells you: offloaded and verified on 2 drives, safe to format;
+  214 new clips since the last offload (one click copies only those); or not offloaded yet. It checks the
+  copies are still on any destination that's plugged in, and never says safe if verify was off.
 - **File name prefix.** Under More options: add something like `A001_` to the front of every copied file so
   clips from different cards never collide.
 - **Test Drive.** Right-click any drive: big-file and small-file speed, which codecs it can play and record,
@@ -107,6 +111,8 @@ Sources/Stowmap/ProxyQueue.swift      proxy jobs in the copy queue
 Sources/Stowmap/Presets.swift         offload presets, folder templates, preset store
 Sources/Stowmap/CardDetect.swift      camera card recognition from folder layout
 Sources/Stowmap/OffloadAutomation.swift  card mounted → offer/start preset → eject when verified
+Sources/Stowmap/CardLedger.swift      card memory: what each card's offloads verified, safe-to-format checks
+Sources/Stowmap/Views/CardLedgerViews.swift  card banner, sidebar badge, offload history sheet
 Sources/Stowmap/DriveCheck.swift      Test Drive: speed, diskutil health, codec verdicts, history
 Sources/Stowmap/Tools.swift           search and duplicate matching across drives
 Sources/Stowmap/AppModel.swift        volume discovery, ScanSession (scan/navigate/collect), saved index, Finder actions

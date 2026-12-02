@@ -50,6 +50,7 @@ struct CopyView: View {
                 .help(transfer.showQueue ? "Hide the queue" : "Show the queue")
             }
             OffloadBanner()
+            CardLedgerBanner()
             HStack(alignment: .top, spacing: 14) {
                 Group {
                     if let job = transfer.shownJob {

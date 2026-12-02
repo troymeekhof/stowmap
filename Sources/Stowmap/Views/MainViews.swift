@@ -561,6 +561,7 @@ struct VolumeRow: View {
                 HStack(spacing: 6) {
                     Text(v.name).font(.system(size: 12.5, weight: .semibold)).lineLimit(1).truncationMode(.middle)
                     Spacer(minLength: 0)
+                    CardLedgerBadge(path: v.path)
                     if session.isScanning {
                         ProgressView().controlSize(.small).scaleEffect(0.7).frame(width: 14, height: 14)
                     } else if session.result != nil {
