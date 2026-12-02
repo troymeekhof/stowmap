@@ -54,6 +54,9 @@ struct StowmapApp: App {
         .windowResizability(.contentMinSize)
         .defaultSize(width: 1200, height: 780)
         .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("About Stowmap") { About.show() }
+            }
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates…") { Updater.shared.checkForUpdates() }
             }
@@ -64,6 +67,29 @@ struct StowmapApp: App {
                     .keyboardShortcut("r", modifiers: [.command, .shift])
             }
         }
+    }
+}
+
+/// The About panel: version, maker and a link to the website.
+@MainActor
+enum About {
+    static func show() {
+        let credits = NSMutableAttributedString()
+        let body: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor]
+        let quiet: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor]
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        credits.append(NSAttributedString(string: "Built by Troy Meekhof at Grand Rapids Marketing Company.\n", attributes: body))
+        credits.append(NSAttributedString(string: "See what's taking up space, check files for damage, and copy with verification.\n\n", attributes: quiet))
+        var link = body
+        link[.link] = URL(string: "https://troymeekhof.github.io/stowmap/")
+        credits.append(NSAttributedString(string: "troymeekhof.github.io/stowmap", attributes: link))
+        credits.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: credits.length))
+        NSApp.activate(ignoringOtherApps: true)
+        NSApp.orderFrontStandardAboutPanel(options: [
+            .credits: credits,
+            NSApplication.AboutPanelOptionKey(rawValue: "Copyright"): "© 2026 Troy Meekhof, Grand Rapids Marketing Company",
+        ])
     }
 }
 

@@ -12,6 +12,8 @@
 	<string>com.midjulymedia.stowmap</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>© 2026 Troy Meekhof, Grand Rapids Marketing Company</string>
 	<key>CFBundleName</key>
 	<string>Stowmap</string>
 	<key>CFBundlePackageType</key>

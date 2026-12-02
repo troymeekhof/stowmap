@@ -11,7 +11,7 @@ struct ContentView: View {
     var body: some View {
         HStack(spacing: 0) {
           TopTabs()
-              .frame(width: 66)
+              .frame(width: 104)
           Rectangle().fill(Color.white.opacity(0.06)).frame(width: 1)
           HStack(spacing: 0) {
             if model.pane == .drive || model.pane == .search {
@@ -76,22 +76,56 @@ struct TopTabs: View {
     @EnvironmentObject var transfer: TransferModel
     @EnvironmentObject var integrity: IntegrityModel
 
+    /// Two groups: Storage (the disk map, with Duplicates under it) and File tools (Copy & Verify, Integrity).
     var body: some View {
-        VStack(spacing: 6) {
-            item("Drives", "externaldrive.fill", selected: model.pane == .drive || model.pane == .search,
+        VStack(alignment: .leading, spacing: 4) {
+            group("Storage")
+            item("Disk Map", "chart.pie.fill", selected: model.pane == .drive || model.pane == .search,
                  busy: model.scanningCount > 0, fraction: nil, status: drivesStatus) { model.pane = .drive }
-            item("Dupes", "doc.on.doc.fill", selected: model.pane == .duplicates,
-                 busy: dupBusy, fraction: dupFraction, status: "Duplicates: " + dupStatus) { model.pane = .duplicates }
-            item("Copy", "square.and.arrow.down.on.square.fill", selected: model.pane == .copy,
-                 busy: transfer.copyBusy, fraction: transfer.busyFraction, status: "Copy & Verify: " + copyStatus) { model.pane = .copy }
+            subItem("Duplicates", "doc.on.doc.fill", selected: model.pane == .duplicates,
+                    busy: dupBusy, fraction: dupFraction, status: "Duplicates: " + dupStatus) { model.pane = .duplicates }
+            group("File tools").padding(.top, 14)
+            item("Copy & Verify", "square.and.arrow.down.on.square.fill", selected: model.pane == .copy,
+                 busy: transfer.copyBusy, fraction: transfer.copyBusy ? transfer.busyFraction : nil,
+                 status: "Copy & Verify: " + copyStatus) { model.pane = .copy }
             item("Integrity", "checkmark.shield.fill", selected: model.pane == .integrity,
                  busy: integrity.isBusy, fraction: integrity.phase == .running ? integrity.fraction : nil,
                  status: "Integrity: " + integrity.statusLine) { model.pane = .integrity }
             Spacer(minLength: 0)
         }
         .padding(.top, 46)      // clear of the window's close, minimise and zoom buttons
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color.black.opacity(0.30))
+    }
+
+    private func group(_ title: String) -> some View {
+        Text(title.uppercased()).font(.system(size: 9.5, weight: .semibold)).foregroundStyle(Theme.textTertiary)
+            .padding(.leading, 4).padding(.bottom, 2)
+    }
+
+    /// The icon tile, with a progress ring around it while its tool works.
+    private func tile(_ symbol: String, size: CGFloat, icon: CGFloat, radius: CGFloat, selected: Bool,
+                      busy: Bool, fraction: Double?) -> some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(selected ? AnyShapeStyle(Theme.brand) : AnyShapeStyle(Color.white.opacity(0.08)))
+            Image(systemName: symbol).font(.system(size: icon, weight: .semibold))
+                .foregroundStyle(selected ? Color.white : Color.white.opacity(0.75))
+            if busy {
+                let ring = RoundedRectangle(cornerRadius: radius + 3, style: .continuous)
+                ring.stroke(Color.white.opacity(0.15), lineWidth: 2.5).padding(-3.5)
+                if let fraction {
+                    ring.trim(from: 0, to: max(0.02, min(1, fraction)))
+                        .stroke(Theme.cyan, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        .padding(-3.5)
+                        .animation(.easeOut(duration: 0.3), value: fraction)
+                } else {
+                    ProgressView().controlSize(.small).scaleEffect(0.5).offset(x: size / 2, y: -size / 2)
+                }
+            }
+        }
+        .frame(width: size, height: size)
     }
 
     private func item(_ title: String, _ symbol: String, selected: Bool, busy: Bool, fraction: Double?,
@@ -99,35 +133,53 @@ struct TopTabs: View {
         Button {
             withAnimation(.easeOut(duration: 0.18)) { action() }
         } label: {
-            VStack(spacing: 4) {
-                ZStack {
-                    Image(systemName: symbol).font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(selected ? Color.white : Theme.textSecondary)
-                    if busy {
-                        // A small ring in the corner: progress when it is known, a turning arc when it isn't.
-                        ZStack {
-                            Circle().stroke(Color.white.opacity(0.18), lineWidth: 2)
-                            if let fraction {
-                                Circle().trim(from: 0, to: max(0.03, min(1, fraction)))
-                                    .stroke(selected ? Color.white : Theme.cyan, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                                    .rotationEffect(.degrees(-90))
-                                    .animation(.easeOut(duration: 0.3), value: fraction)
-                            } else {
-                                ProgressView().controlSize(.small).scaleEffect(0.45)
-                            }
-                        }
-                        .frame(width: 11, height: 11)
-                        .offset(x: 15, y: -9)
+            VStack(spacing: 6) {
+                tile(symbol, size: 34, icon: 16, radius: 10, selected: selected, busy: busy, fraction: fraction)
+                VStack(spacing: 1) {
+                    Text(title).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.85)
+                        .foregroundStyle(selected ? Color.white : Color.white.opacity(0.7))
+                    if busy, let fraction {
+                        Text(Fmt.pct(fraction)).font(.system(size: 10, weight: .semibold)).monospacedDigit()
+                            .foregroundStyle(Theme.cyan)
                     }
                 }
-                .frame(height: 20)
-                Text(busy && fraction != nil ? Fmt.pct(fraction ?? 0) : title)
-                    .font(.system(size: 9.5, weight: .semibold)).monospacedDigit().lineLimit(1)
-                    .foregroundStyle(selected ? Color.white : (busy ? Theme.cyan : Theme.textSecondary))
             }
-            .frame(width: 50, height: 46)
+            .padding(.vertical, 9)
+            .frame(width: 84)
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(selected ? AnyShapeStyle(Theme.brand) : AnyShapeStyle(Color.white.opacity(0.0001))))
+                .fill(Color.white.opacity(selected ? 0.09 : 0.0001)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(status)
+    }
+
+    /// A smaller item that belongs to the one above it (Duplicates under Disk Map).
+    private func subItem(_ title: String, _ symbol: String, selected: Bool, busy: Bool, fraction: Double?,
+                         status: String, action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.18)) { action() }
+        } label: {
+            HStack(spacing: 6) {
+                tile(symbol, size: 24, icon: 12, radius: 8, selected: selected, busy: busy, fraction: fraction)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).font(.system(size: 10.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                        .foregroundStyle(selected ? Color.white : Color.white.opacity(0.7))
+                    if busy, let fraction {
+                        Text(Fmt.pct(fraction)).font(.system(size: 9.5, weight: .semibold)).monospacedDigit()
+                            .foregroundStyle(Theme.cyan)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.leading, 10).padding(.vertical, 6).padding(.trailing, 4)
+            .frame(width: 84, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.white.opacity(selected ? 0.09 : 0.0001)))
+            .overlay(alignment: .topLeading) {
+                // Joins Duplicates to Disk Map above it.
+                Rectangle().fill(Color.white.opacity(0.15)).frame(width: 1, height: 10).offset(x: 22, y: -8)
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

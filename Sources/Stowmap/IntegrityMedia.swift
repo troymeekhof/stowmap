@@ -677,19 +677,28 @@ enum MediaCheck {
         }
         var frames = 0
         var last = 0.0
+        var lastDuration = 0.0
         while keepGoing(), let sample = out.copyNextSampleBuffer() {
             if CMSampleBufferGetNumSamples(sample) > 0 { frames += 1 }
-            last = CMSampleBufferGetPresentationTimeStamp(sample).seconds
+            let pts = CMSampleBufferGetPresentationTimeStamp(sample).seconds
+            if pts.isFinite && pts > last { last = pts }
+            let d = CMSampleBufferGetDuration(sample).seconds
+            if d.isFinite && d > 0 { lastDuration = d }
             if frames % 24 == 0 {
-                progress.set(activity: "Decoding frame \(Fmt.count(frames))\(expected > 0 ? " of \(Fmt.count(expected))" : "")")
+                progress.set(activity: "Decoding frame \(Fmt.count(frames))\(expected > 0 ? " of about \(Fmt.count(expected))" : "")")
             }
         }
         if !keepGoing() { reader.cancelReading(); return nil }
         if reader.status == .failed {
             return ("Playback fails at about \(clockTime(last)): \(reader.error?.localizedDescription ?? "decoder error").", true)
         }
-        if expected > 0 && frames + 1 < expected {
-            return ("Playback stops after \(Fmt.count(frames)) of \(Fmt.count(expected)) frames (about \(clockTime(last))).", true)
+        // Judge by time, not by frame count: files hold frames that are never shown (trimmed handles,
+        // encoder priming), so counts rarely match. Playback has to reach the clip's own end, give or take a second.
+        let range = track.timeRange
+        let end = CMTimeRangeGetEnd(range).seconds
+        let reached = last + lastDuration
+        if end.isFinite && end > 2 && frames > 0 && reached + 1.0 < end {
+            return ("Playback stops at about \(clockTime(reached)) of \(clockTime(end)).", true)
         }
         return nil
     }
