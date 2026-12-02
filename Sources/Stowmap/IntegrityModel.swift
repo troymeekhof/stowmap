@@ -27,6 +27,19 @@ final class IntegrityModel: ObservableObject {
     @Published private(set) var restoring: Set<String> = []
     @Published private(set) var message: String?
 
+    /// Names of the drives Stowmap has mapped (set by the app).
+    var scannedDrives: (@MainActor () -> [String])?
+
+    /// The drives and backup folders the last search for other copies covered.
+    @Published private(set) var searchedPlaces: [String] = []
+
+    /// Asks for a folder that holds other copies, then looks again.
+    func addBackupAndSearch() {
+        let before = backups.count
+        choose(backup: true)
+        if backups.count > before { huntCopies() }
+    }
+
     /// Paths of files with this name on the drives Stowmap has mapped (set by the app).
     var findOnDrives: (@MainActor (Set<String>) -> [String: [(path: String, volume: String, size: Int64)]])?
 
@@ -299,6 +312,7 @@ final class IntegrityModel: ObservableObject {
         let targets = problems
         guard !targets.isEmpty, !hunting else { return }
         hunting = true
+        searchedPlaces = (scannedDrives?() ?? []) + backups.map { ($0 as NSString).lastPathComponent }
         let names = Set(targets.map(\.name))
         let onDrives = findOnDrives?(names) ?? [:]
         let folders = backups

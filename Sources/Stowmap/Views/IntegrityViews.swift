@@ -405,9 +405,9 @@ private struct IntegrityRow: View {
                         Text(item.name).font(.system(size: 12.5, weight: .semibold)).lineLimit(1).truncationMode(.middle)
                         if item.restoredFrom != nil { Pill(text: "Restored", color: Theme.good) }
                     }
-                    Text(f.detail.isEmpty ? f.method : f.detail)
-                        .font(.system(size: 11)).foregroundStyle(item.isProblem ? color(f.verdict) : Theme.textSecondary)
-                        .lineLimit(open ? nil : 1).fixedSize(horizontal: false, vertical: open)
+                    Text(f.detail.isEmpty ? f.method : (open && item.isProblem ? "Tap to close" : f.detail))
+                        .font(.system(size: 11)).foregroundStyle(item.isProblem && !open ? color(f.verdict) : Theme.textSecondary)
+                        .lineLimit(1)
                 }
                 Spacer(minLength: 8)
                 Text(item.folder).font(.system(size: 11)).foregroundStyle(Color.white.opacity(0.4))
@@ -445,25 +445,46 @@ private struct IntegrityRow: View {
         if integrity.expanded.contains(item.id) { integrity.expanded.remove(item.id) } else { integrity.expanded.insert(item.id) }
     }
 
+    /// The expanded part of a problem row: what's wrong, where other copies were looked for,
+    /// what each one turned out to be, and what can be done.
     @ViewBuilder private var copies: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Text("Other copies").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.textSecondary)
-                if item.lookingForCopies || integrity.hunting && item.copies.contains(where: { $0.finding == nil }) {
-                    ProgressView().controlSize(.small).scaleEffect(0.6).frame(width: 12, height: 12)
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("What's wrong").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.textSecondary)
+                Text(item.finding.detail).font(.system(size: 12.5)).fixedSize(horizontal: false, vertical: true)
+                Text("Checked by: \(item.finding.method.lowercased()).").font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Text("Other copies of this file").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.textSecondary)
+                    if item.lookingForCopies || integrity.hunting && item.copies.contains(where: { $0.finding == nil }) {
+                        ProgressView().controlSize(.small).scaleEffect(0.6).frame(width: 12, height: 12)
+                    }
+                }
+                Text(searchedText).font(.system(size: 11.5)).foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(item.copies) { c in copyCard(c) }
+                if item.copies.contains(where: \.isClean) {
+                    Text("Replace with This Copy puts the good copy where the damaged file was and keeps the damaged one beside it as “\(damagedName)”. Resolve and Premiere keep their links.")
+                        .font(.system(size: 11)).foregroundStyle(Theme.textTertiary).fixedSize(horizontal: false, vertical: true)
+                }
+                HStack(spacing: 10) {
+                    Button { integrity.addBackupAndSearch() } label: { Label("Add a Backup Folder…", systemImage: "folder.badge.plus") }
+                        .buttonStyle(QuietButtonStyle())
+                        .disabled(integrity.hunting)
+                    Text("Have another copy somewhere else, such as cold storage? Add its folder and Stowmap checks it too.")
+                        .font(.system(size: 11)).foregroundStyle(Theme.textTertiary).fixedSize(horizontal: false, vertical: true)
                 }
             }
-            if item.copies.isEmpty && !item.lookingForCopies {
-                Text(integrity.phase == .done
-                     ? "None found on the mapped drives or in the backup folders. Scan the drive that holds your backup, or add its folder, and check again."
-                     : "Other copies are looked for when the check finishes.")
-                    .font(.system(size: 11.5)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
-            }
-            ForEach(item.copies) { c in copyRow(c) }
+
             if isPicture && !item.copies.contains(where: \.isClean) && item.finding.verdict == .damaged {
                 HStack(spacing: 10) {
-                    Text("No clean copy? The part of the picture that still decodes can be saved as a new file beside it. The original isn't touched.")
-                        .font(.system(size: 11.5)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("No good copy?").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.textSecondary)
+                        Text("The part of the picture that still decodes can be saved as a new file beside it. The original isn't touched.")
+                            .font(.system(size: 11.5)).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+                    }
                     Spacer(minLength: 8)
                     if integrity.restoring.contains(item.path) {
                         ProgressView().controlSize(.small)
@@ -473,12 +494,20 @@ private struct IntegrityRow: View {
                     }
                 }
             }
-            if item.copies.contains(where: \.isClean) {
-                Text("Restore puts the clean copy at the original path and keeps the damaged file beside it as “\(damagedName)”. Resolve and Premiere keep their links.")
-                    .font(.system(size: 11)).foregroundStyle(Theme.textTertiary).fixedSize(horizontal: false, vertical: true)
-            }
         }
-        .padding(.leading, 28).padding(.top, 2)
+        .padding(.leading, 28).padding(.top, 4).padding(.bottom, 4)
+    }
+
+    /// Where Stowmap looked, in words.
+    private var searchedText: String {
+        if integrity.phase != .done { return "Looked for once the check finishes." }
+        let places = integrity.searchedPlaces
+        let whereText = places.isEmpty ? "on the drives you've scanned in Stowmap" : "in " + places.joined(separator: ", ")
+        if item.lookingForCopies { return "Looking for files named “\(item.name)” \(whereText)…" }
+        if item.copies.isEmpty {
+            return "No other file named “\(item.name)” was found \(whereText). Scan the drive that holds your backup in Drives, or add its folder below."
+        }
+        return "Stowmap looked for files named “\(item.name)” \(whereText), checked each one the same way, and compared it with this file."
     }
 
     private var isPicture: Bool {
@@ -490,47 +519,59 @@ private struct IntegrityRow: View {
         return ext.isEmpty ? "\(stem) (damaged)" : "\(stem) (damaged).\(ext)"
     }
 
-    private func copyRow(_ c: CopyCheck) -> some View {
-        let verdictText: String
+    /// One other copy, with a plain verdict as its headline.
+    private func copyCard(_ c: CopyCheck) -> some View {
+        let headline: String
+        let detail: String
         let tint: Color
         if let f = c.finding {
             if c.sameBytes == true {
-                verdictText = "Same damage: \(c.differences)"
+                headline = "Identical to the damaged file"
+                detail = "Same bytes, so the same damage. It can't replace it."
                 tint = Theme.bad
             } else if f.verdict >= .suspect {
-                verdictText = "Also damaged: \(f.detail)"
+                headline = "Also damaged"
+                detail = f.detail
                 tint = Theme.bad
             } else {
-                verdictText = "Clean: \(f.method.lowercased()) · \(c.differences)"
+                headline = "Good copy — use this one"
+                detail = "Passes every check. It \(c.differences)."
                 tint = Theme.good
             }
         } else {
-            verdictText = "Checking…"
+            headline = "Checking this copy…"
+            detail = "Reading it the same way and comparing it with the damaged file."
             tint = Theme.textSecondary
         }
-        return HStack(spacing: 10) {
-            DriveLabel(name: c.volume)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(c.path).font(.system(size: 11.5, weight: .medium)).lineLimit(1).truncationMode(.head)
-                Text(verdictText).font(.system(size: 11)).foregroundStyle(tint).lineLimit(2)
+        return HStack(alignment: .center, spacing: 12) {
+            Image(systemName: c.finding == nil ? "hourglass" : (tint == Theme.good ? "checkmark.circle.fill" : "xmark.circle.fill"))
+                .font(.system(size: 14, weight: .semibold)).foregroundStyle(tint).frame(width: 18)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(headline).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(tint)
+                HStack(spacing: 6) {
+                    DriveLabel(name: c.volume)
+                    Text(c.path).font(.system(size: 11)).foregroundStyle(Theme.textSecondary).lineLimit(1).truncationMode(.head)
+                }
+                Text(detail).font(.system(size: 11)).foregroundStyle(Theme.textSecondary).lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            Text(Fmt.bytes(c.size)).font(.system(size: 11.5, weight: .semibold, design: .rounded)).monospacedDigit()
-            Button("Show") { Finder.reveal(c.path) }.buttonStyle(QuietButtonStyle())
-            Button("Copy Path") { integrity.copyPath(c.path) }.buttonStyle(QuietButtonStyle())
-                .help("For a relink in Resolve or Premiere")
+            Button("Show in Finder") { Finder.reveal(c.path) }.buttonStyle(QuietButtonStyle())
             if c.isClean {
                 if integrity.restoring.contains(item.path) {
-                    ProgressView().controlSize(.small).frame(width: 70)
+                    ProgressView().controlSize(.small).frame(width: 90)
                 } else {
-                    Button { integrity.restore(item, from: c) } label: { Label("Restore", systemImage: "arrow.uturn.backward") }
+                    Button { integrity.restore(item, from: c) } label: { Label("Replace with This Copy", systemImage: "arrow.uturn.backward") }
                         .buttonStyle(GlowButtonStyle())
+                        .help("Copies this good file into the damaged file's place, verifies it, and keeps the damaged one beside it")
                 }
             }
         }
-        .padding(8)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.04)))
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(tint == Theme.good ? Theme.good.opacity(0.07) : Color.white.opacity(0.04)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .strokeBorder(tint == Theme.good ? Theme.good.opacity(0.25) : Color.white.opacity(0.06), lineWidth: 1))
         .pathMenu(c.path)
     }
 

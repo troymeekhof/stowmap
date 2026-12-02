@@ -35,6 +35,7 @@ struct StowmapApp: App {
                 .onAppear {
                     transfer.expectedFiles = { [weak model] path in model?.fileCount(atPath: path) }
                     integrity.findOnDrives = { [weak model] names in model?.filesNamed(names) ?? [:] }
+                    integrity.scannedDrives = { [weak model] in model?.scannedRoots().map(\.name) ?? [] }
                     // One queue for copies, copy checks, integrity checks and duplicate searches.
                     integrity.queue = transfer
                     model.queue = transfer
