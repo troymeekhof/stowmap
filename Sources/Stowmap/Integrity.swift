@@ -1161,9 +1161,18 @@ enum Salvage {
     static func picture(_ path: String) throws -> (path: String, kept: Double) {
         guard let data = FileManager.default.contents(atPath: path) else { throw Failure(text: "It couldn't be read.") }
         let opts = [kCGImageSourceShouldCache: false] as CFDictionary
-        guard let src = CGImageSourceCreateWithData(data as CFData, opts), CGImageSourceGetCount(src) > 0,
-              let image = CGImageSourceCreateImageAtIndex(src, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
-        else { throw Failure(text: "Nothing in it can be decoded, so there is nothing to salvage.") }
+        let decode = [kCGImageSourceShouldCacheImmediately: true] as CFDictionary
+        var picture: CGImage?
+        if let src = CGImageSourceCreateWithData(data as CFData, opts), CGImageSourceGetCount(src) > 0 {
+            picture = CGImageSourceCreateImageAtIndex(src, 0, decode)
+        }
+        if picture == nil {
+            // A cut-off picture decodes the way a half-loaded web image does: hand it over as unfinished data.
+            let inc = CGImageSourceCreateIncremental(opts)
+            CGImageSourceUpdateData(inc, data as CFData, false)
+            picture = CGImageSourceCreateImageAtIndex(inc, 0, decode)
+        }
+        guard let image = picture else { throw Failure(text: "Nothing in it can be decoded, so there is nothing to salvage.") }
         let w = image.width, h = image.height
         guard w > 0, h > 0, let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
                                                  space: CGColorSpaceCreateDeviceRGB(),
@@ -1171,15 +1180,21 @@ enum Salvage {
               let raw = ctx.data else { throw Failure(text: "The picture is too large to salvage here.") }
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
         let px = raw.bindMemory(to: UInt8.self, capacity: w * h * 4)
-        // The context's memory holds the top row first. Walk up from the bottom while rows are flat mid-grey.
+        // The context's memory holds the top row first. Walk up from the bottom while rows are what a decoder
+        // leaves where data ran out: flat mid-grey, or nothing at all (transparent).
         func flatGrey(_ row: Int) -> Bool {
             let base = row * w * 4
-            let r0 = Int(px[base]), g0 = Int(px[base + 1]), b0 = Int(px[base + 2])
-            guard abs(r0 - g0) <= 3, abs(g0 - b0) <= 3, (110...146).contains(g0) else { return false }
+            let r0 = Int(px[base]), g0 = Int(px[base + 1]), b0 = Int(px[base + 2]), a0 = Int(px[base + 3])
+            let empty = a0 == 0
+            guard empty || (abs(r0 - g0) <= 3 && abs(g0 - b0) <= 3 && (110...146).contains(g0)) else { return false }
             var x = 0
             while x < w {
                 let i = base + x * 4
-                if abs(Int(px[i]) - r0) > 3 || abs(Int(px[i + 1]) - g0) > 3 || abs(Int(px[i + 2]) - b0) > 3 { return false }
+                if empty {
+                    if px[i + 3] != 0 { return false }
+                } else if abs(Int(px[i]) - r0) > 3 || abs(Int(px[i + 1]) - g0) > 3 || abs(Int(px[i + 2]) - b0) > 3 {
+                    return false
+                }
                 x += max(1, w / 256)
             }
             return true
