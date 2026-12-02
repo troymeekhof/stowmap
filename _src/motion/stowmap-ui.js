@@ -171,8 +171,8 @@
   const fileAt = j => ({ n: `A00${3 + Math.floor(j / 14)}_C${String(j % 14 + 1).padStart(3, '0')}_1107KT.braw`, p: `11 Lakeshore Wedding/A-Cam/Card 0${3 + Math.floor(j / 14)}`, s: 3 + (hash32(j) % 92) / 10, h: hash32(j * 7 + 3).toString(16).padStart(8, '0') });
   const pctS = f => Math.floor(clamp(f) * 100) + '%';
 
-  // ---- rail: STORAGE (Disk Map, with Duplicates under it) and FILE TOOLS (Copy & Verify, Integrity)
-  // st.rail = { map|dups|copy|integ: fraction } for the items that are busy
+  // ---- rail: STORAGE (Disk Map, with Duplicates under it) and FILE TOOLS (Copy & Verify, Proxies, Integrity, Test Drive; 1.7)
+  // st.rail = { map|dups|copy|proxies|integ|drive: fraction } for the items that are busy
   function railRing(f, size, r, sel) {
     const L = 2 * Math.PI * r, c = size / 2;
     return `<svg class="rring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="2.5"/>` +
@@ -186,10 +186,10 @@
     };
     const sub = () => {
       const on = sel === 'dups', b = busy.dups, p = st.pressed === 'rail-dups' ? ' style="background:rgba(255,255,255,.14)"' : '';
-      return `<div class="rsub${on ? ' on' : ''}" data-id="rail-dups"${p}><i class="rjoin"></i><span class="rtile">${icon('copy')}${b != null ? railRing(b, 34, 15.75) : ''}</span><span class="rst"><span class="rlab">Duplicates</span>${b != null ? `<span class="rpct">${pctS(b)}</span>` : ''}</span></div>`;
+      return `<div class="rsub${on ? ' on' : ''}" data-id="rail-dups"${p}><i class="rjoin"></i><span class="rtile">${icon('copy')}${b != null ? railRing(b, 36, 16.75) : ''}</span><span class="rst"><span class="rlab">Duplicates</span>${b != null ? `<span class="rpct">${pctS(b)}</span>` : ''}</span></div>`;
     };
     return `<nav class="rail"><div class="lights"><b></b><b></b><b></b></div><div class="rgl">Storage</div>${item('map', 'Disk Map', 'chart-pie-slice')}${sub()}` +
-      `<div class="rgl gap">File tools</div>${item('copy', 'Copy &amp; Verify', 'tray-arrow-down')}${item('integ', 'Integrity', 'shield-check')}</nav>`;
+      `<div class="rgl gap">File tools</div>${item('copy', 'Copy &amp; Verify', 'tray-arrow-down')}${item('proxies', 'Proxies', 'film-slate')}${item('integ', 'Integrity', 'shield-check')}${item('drive', 'Test Drive', 'gauge')}</nav>`;
   }
 
   // ---- queue column (shared by Copy & Verify, Duplicates and Integrity)
@@ -465,12 +465,12 @@
 .rit.on .rlab,.rsub.on .rlab{color:#fff}
 .rpct{font-size:10px;font-weight:600;color:#40D9FF;font-variant-numeric:tabular-nums;line-height:1;margin-top:-2px}
 .rit.on .rpct,.rsub.on .rpct{color:#fff}
-.rsub{position:relative;width:84px;display:flex;align-items:center;gap:7px;padding:5px 6px;border-radius:9px;margin-top:9px}
-.rsub .rtile{width:24px;height:24px;border-radius:8px}.rsub .rtile .i{width:12px;height:12px}
+.rsub{position:relative;width:84px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px 0;border-radius:10px;margin-top:4px}
+.rsub .rtile{width:26px;height:26px;border-radius:8px}.rsub .rtile .i{width:12px;height:12px}
 .rsub .rlab{font-size:10.5px}
-.rst{display:flex;flex-direction:column;gap:3px}
-.rsub .rpct{margin:0}
-.rjoin{position:absolute;left:18px;top:-10px;width:1px;height:15px;background:rgba(255,255,255,.15)}
+.rst{display:flex;flex-direction:column;align-items:center;gap:2px}
+.rsub .rpct{margin:0;font-size:9.5px}
+.rjoin{position:absolute;left:41.5px;top:-6px;width:1px;height:8px;background:rgba(255,255,255,.15)}
 /* page with queue */
 .wq{flex:1;min-height:0;display:flex;gap:14px;align-items:stretch}
 .wqm{flex:1;min-width:0;display:flex;flex-direction:column}
