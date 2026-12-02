@@ -81,6 +81,7 @@ struct TopTabs: View {
     @EnvironmentObject var transfer: TransferModel
     @EnvironmentObject var integrity: IntegrityModel
     @ObservedObject private var proxyJobs = ProxyJobs.shared
+    @ObservedObject private var photoJobs = PhotoJobs.shared
 
     /// Two groups: Storage (the disk map, with Duplicates under it) and File tools (Copy & Verify, Integrity).
     var body: some View {
@@ -95,7 +96,7 @@ struct TopTabs: View {
                  busy: transfer.copyBusy, fraction: transfer.copyBusy ? transfer.busyFraction : nil,
                  status: "Copy & Verify: " + copyStatus) { model.pane = .copy }
             item("Proxies", "film.fill", selected: model.pane == .proxies,
-                 busy: proxyJobs.runningID != nil, fraction: nil,
+                 busy: proxyJobs.runningID != nil || photoJobs.runningID != nil, fraction: nil,
                  status: "Proxies for DaVinci Resolve") { model.pane = .proxies }
             item("Integrity", "checkmark.shield.fill", selected: model.pane == .integrity,
                  busy: integrity.isBusy, fraction: integrity.phase == .running ? integrity.fraction : nil,

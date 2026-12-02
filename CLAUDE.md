@@ -78,6 +78,14 @@ Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Sc
     unplugged ones count from the ledger with a note. States: safe / partly / never / changed / missingCopies.
     Banner on Copy & Verify (Offload New Files → `TransferModel.enqueueExact`, same layout/prefix/hash as the last
     offload), sidebar badge, notification on mount unless a preset started or offered (`OffloadAutomation.hasActivity`).
+  - JPEGs from raw photos (RawPhotos.swift `PhotoMaker`, PhotoQueue.swift `PhotoJobs`, Views/PhotoViews.swift; self-test
+    SelfTestPhotos.swift with a hand-made linear DNG): CIRAWFilter with camera defaults, orientation applied to the
+    pixels (JPEG tagged 1), EXIF/TIFF/GPS/IPTC copied, thumbnail embedded; `<rawdir>/JPEG/<base>.jpg` or a chosen
+    folder. Never overwrites: an xattr `com.stowmap.photo-source` (name|size|mtime) marks which raw a JPEG came from;
+    same photo → "already had a JPEG", different photo → " 2". 2–4 renders at once. External queue kind `.photos`,
+    queued with its copy (`queuePhotos`/`settlePhotos`, like proxies). `TransferOptions.photos` uses
+    `@DefaultIfMissing` so presets saved before it still load. Settle runs before `advance()` when a copy ends,
+    so a dependent job whose copy failed never starts. `PhotoJPEGSection` sits in ProxiesView.
 - Pace.swift: what each drive/link should manage; quiet notes only when a job is well under that.
 - Network shares are listed with `getattrlistbulk` (DirLister.bulk), falling back to readdir + stat.
 - `design/` is the visual source of truth (stageshow-ui mocks; see design/README.md).

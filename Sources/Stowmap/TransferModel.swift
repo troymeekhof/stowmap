@@ -26,7 +26,7 @@ enum ETA {
 
 /// One copy or check lined up in the queue.
 struct QueueJob: Identifiable {
-    enum Kind { case copy, check, integrity, duplicates, proxies }
+    enum Kind { case copy, check, integrity, duplicates, proxies, photos }
     enum State { case waiting, running, done, attention, stopped }
 
     let id = UUID()
@@ -62,7 +62,7 @@ struct QueueJob: Identifiable {
     var backups: [String] = []
     var decode = false
     var minSize: Int64 = 0
-    var isExternal: Bool { kind == .integrity || kind == .duplicates || kind == .proxies }
+    var isExternal: Bool { kind == .integrity || kind == .duplicates || kind == .proxies || kind == .photos }
 
     var isFinished: Bool { state == .done || state == .attention || state == .stopped }
 }
@@ -204,7 +204,7 @@ final class JobRun: ObservableObject {
         switch job.kind {
         case .copy: run(copy: job)
         case .check: run(check: job)
-        case .integrity, .duplicates, .proxies: break          // run by their own screens (proxies: ProxyJobs)
+        case .integrity, .duplicates, .proxies, .photos: break   // run by their own screens (ProxyJobs, PhotoJobs)
         }
     }
 
@@ -542,6 +542,7 @@ final class TransferModel: ObservableObject {
     @Published var includeHidden = true
     @Published var writeLists = true
     @Published var proxies: ProxySettings = .saved() { didSet { proxies.save() } }   // Resolve proxies after the copy
+    @Published var photos: PhotoSettings = .saved() { didSet { photos.save() } }     // JPEGs from raw photos (RawPhotos.swift)
     @Published var report: Bool = UserDefaults.standard.bool(forKey: "copyReport") {
         didSet { UserDefaults.standard.set(report, forKey: "copyReport") }
     }
@@ -619,7 +620,7 @@ final class TransferModel: ObservableObject {
         if job.kind == .check { paths += [job.original, job.copy] }
         // A duplicate search mostly reads Stowmap's own maps, with small reads here and there,
         // so it doesn't hold any drive. An integrity check reads its folders end to end.
-        if job.kind == .integrity || job.kind == .proxies { paths += job.roots }
+        if job.kind == .integrity || job.kind == .proxies || job.kind == .photos { paths += job.roots }
         return Set(paths.map { Hardware.deviceKey(forPath: $0) })
     }
 
@@ -716,8 +717,10 @@ final class TransferModel: ObservableObject {
             self.lastFinishedID = id
             if let done = self.queue.first(where: { $0.id == id }) { self.onJobFinished?(done) }
             self.refreshQueue()
-            self.advance()
+            // Settle the jobs waiting on this one first, so one whose copy failed never starts.
             self.settleProxies(after: id, state: state)
+            self.settlePhotos(after: id, state: state)
+            self.advance()
         }
         runs[id] = run
         DockProgress.set(queueFraction, for: "copy")
@@ -754,7 +757,7 @@ final class TransferModel: ObservableObject {
         for j in queue where j.state == .waiting {
             var work: TimeInterval?
             if j.bytes > 0, let r = (rates[j.kind] ?? anyRates).max(), r > 0 { work = Double(j.bytes) / r }
-            else if j.kind == .proxies, let a = j.after, let copy = queue.first(where: { $0.id == a }), copy.bytes > 0,
+            else if j.kind == .proxies || j.kind == .photos, let a = j.after, let copy = queue.first(where: { $0.id == a }), copy.bytes > 0,
                     let r = rates[.copy]?.max(), r > 0 {
                 work = Double(copy.bytes) / 2 / r            // proxies of a card take about as long as reading it once
             }
@@ -943,6 +946,58 @@ final class TransferModel: ObservableObject {
         enqueue(job)
     }
 
+    // MARK: JPEGs from raw photos (same pattern as proxies; see RawPhotos.swift, PhotoQueue.swift)
+
+    private func registerPhotoRunner() {
+        if runners[.photos] == nil {
+            PhotoJobs.shared.queue = self
+            runners[.photos] = PhotoJobs.shared.runner
+        }
+    }
+
+    /// Lines up the JPEGs a copy asked for, waiting until the copy is verified (`settlePhotos`).
+    private func queuePhotos(after copy: QueueJob) {
+        guard copy.kind == .copy, copy.options.photos.enabled, let dest = copy.dests.first else { return }
+        registerPhotoRunner()
+        let names = copy.sources.map(\.name)
+        var job = QueueJob(kind: .photos, title: names.count == 1 ? "JPEGs for \(names[0])" : "JPEGs for \(names.count) items",
+                           detail: "\(copy.options.photos.summary)  ·  after the copy is verified")
+        job.roots = copy.sources.map { TransferEngine.join(dest.path, $0.name) }
+        job.dests = [dest] + (copy.options.photos.outputFolder.map { [DestItem(path: $0)] } ?? [])
+        job.options.photos = copy.options.photos
+        job.after = copy.id
+        enqueue(job)
+    }
+
+    /// When a copy ends: its waiting JPEG job runs if every file verified, otherwise it's marked skipped.
+    private func settlePhotos(after id: UUID, state: QueueJob.State) {
+        guard let i = queue.firstIndex(where: { $0.after == id && $0.kind == .photos && $0.state == .waiting }) else { return }
+        guard state == .done else {
+            queue[i].state = .stopped
+            queue[i].summary = state == .stopped ? "Skipped: the copy was stopped" : "Skipped: not every file verified"
+            return
+        }
+        let roots = queue[i].roots.filter { FileManager.default.fileExists(atPath: $0) }
+        guard !roots.isEmpty else {
+            queue[i].state = .stopped
+            queue[i].summary = "Skipped: nothing to make JPEGs from"
+            return
+        }
+        queue[i].roots = roots
+        queue[i].after = nil
+    }
+
+    func enqueuePhotos(roots: [String], settings: PhotoSettings, title: String) {
+        guard !roots.isEmpty else { return }
+        registerPhotoRunner()
+        var job = QueueJob(kind: .photos, title: title, detail: "\(settings.summary)  ·  \(settings.placeText)")
+        job.roots = roots
+        job.dests = settings.outputFolder.map { [DestItem(path: $0)] } ?? []
+        job.options.photos = settings
+        job.options.photos.enabled = true
+        enqueue(job)
+    }
+
     /// Back to an empty setup screen.
     func reset() {
         sources = []
@@ -964,6 +1019,7 @@ final class TransferModel: ObservableObject {
         var o = TransferOptions(hash: hash, verify: verify, conflict: conflict, includeHidden: includeHidden,
                                 skipClutter: true, writeLists: writeLists)
         o.proxies = proxies
+        o.photos = photos
         o.report = report
         o.namePrefix = NamePrefix.clean(namePrefix)
         return o
@@ -1105,6 +1161,7 @@ final class TransferModel: ObservableObject {
         namePrefix = ""
         enqueue(job)
         queueProxies(after: job)
+        queuePhotos(after: job)
     }
 
     /// The copy settings as the form has them now (saved into presets).
@@ -1118,6 +1175,7 @@ final class TransferModel: ObservableObject {
         includeHidden = o.includeHidden
         writeLists = o.writeLists
         proxies = o.proxies
+        photos = o.photos
         report = o.report
         namePrefix = o.namePrefix
     }
@@ -1149,6 +1207,7 @@ final class TransferModel: ObservableObject {
         job.bytes = bytes
         enqueue(job)
         queueProxies(after: job)
+        queuePhotos(after: job)
         return job.id
     }
 
