@@ -354,6 +354,11 @@ enum OffloadReport {
         return nil
     }
 
+    /// Self-test hook: the start timecode of a movie file.
+    static func startTimecodeForTest(_ path: String) -> String? {
+        startTimecode(AVURLAsset(url: URL(fileURLWithPath: path)))
+    }
+
     /// The first frame number in the timecode track, as HH:MM:SS:FF (";" before the frames for drop frame).
     private static func startTimecode(_ asset: AVURLAsset) -> String? {
         guard let track = asset.tracks(withMediaType: .timecode).first, let fd = formatDescription(track) else { return nil }

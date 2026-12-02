@@ -132,190 +132,23 @@ enum ProxyTests {
 
     /// Writes the test clip. H.264 first; Motion JPEG if this Mac has no H.264 encoder. Returns the codec used.
     static func makeClip(at path: String) -> String? {
+        // What this Mac can write, for the log (the proxy checks below need only one that works).
+        let probe = (path as NSString).deletingLastPathComponent + "/probe.mov"
+        for (audio, tc) in [(false, TestClip.Timecode.none), (true, .none), (false, .single), (true, .single), (true, .perSecond)] {
+            let r = TestClip.write(probe, audio: audio, timecode: tc)
+            print("INFO  proxies: probe sound \(audio), timecode \(tc): \(r.note)" + (r.ok ? " (\(TestClip.describe(probe)))" : ""))
+        }
+        try? FileManager.default.removeItem(atPath: probe)
+
         for (codec, name) in [(AVVideoCodecType.h264, "H.264"), (AVVideoCodecType.proRes422, "ProRes 422"),
                               (AVVideoCodecType.jpeg, "Motion JPEG")] {
-            try? FileManager.default.removeItem(atPath: path)
-            if write(path, codec: codec) { return name }
-            print("INFO  proxies: couldn't write a \(name) test clip (\(lastFailure))")
+            for tc in [TestClip.Timecode.single, .perSecond] {
+                let r = TestClip.write(path, codec: codec, width: 640, height: 360, fps: fps, frames: frames,
+                                       startFrame: startFrame, audio: true, timecode: tc)
+                if r.ok && OffloadReport.startTimecodeForTest(path) != nil { return name }
+                print("INFO  proxies: \(name) test clip with \(tc) timecode: \(r.note)" + (r.ok ? " (\(TestClip.describe(path)))" : ""))
+            }
         }
         return nil
-    }
-
-    private static func waitReady(_ input: AVAssetWriterInput) -> Bool {
-        var tries = 0
-        while !input.isReadyForMoreMediaData {
-            if tries > 2000 { return false }      // 10 seconds
-            usleep(5000)
-            tries += 1
-        }
-        return true
-    }
-
-    private static var lastFailure = ""
-
-    private static func write(_ path: String, codec: AVVideoCodecType) -> Bool {
-        var stage = "setup"
-        var writerRef: AVAssetWriter?
-        defer {
-            if FileManager.default.fileExists(atPath: path) == false || writerRef?.status != .completed {
-                lastFailure = "at \(stage): \(writerRef?.error.map { "\($0)" } ?? "no writer error")"
-            }
-        }
-        let w = 640, h = 360
-        guard let writer = try? AVAssetWriter(outputURL: URL(fileURLWithPath: path), fileType: .mov) else { return false }
-        writerRef = writer
-        stage = "video settings"
-        let vSettings: [String: Any] = [AVVideoCodecKey: codec.rawValue, AVVideoWidthKey: w, AVVideoHeightKey: h]
-        guard writer.canApply(outputSettings: vSettings, forMediaType: .video) else { return false }
-        let vIn = AVAssetWriterInput(mediaType: .video, outputSettings: vSettings)
-        vIn.expectsMediaDataInRealTime = false
-        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: vIn, sourcePixelBufferAttributes: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-            kCVPixelBufferWidthKey as String: w,
-            kCVPixelBufferHeightKey as String: h,
-        ])
-
-        // Stereo 16-bit 48 kHz PCM, written as it is.
-        var asbd = AudioStreamBasicDescription(mSampleRate: 48_000, mFormatID: kAudioFormatLinearPCM,
-                                               mFormatFlags: kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked,
-                                               mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4,
-                                               mChannelsPerFrame: 2, mBitsPerChannel: 16, mReserved: 0)
-        var newAudioDesc: CMAudioFormatDescription?
-        guard CMAudioFormatDescriptionCreate(allocator: kCFAllocatorDefault, asbd: &asbd, layoutSize: 0, layout: nil,
-                                             magicCookieSize: 0, magicCookie: nil, extensions: nil,
-                                             formatDescriptionOut: &newAudioDesc) == noErr, let audioDesc = newAudioDesc else { return false }
-        let aIn = AVAssetWriterInput(mediaType: .audio, outputSettings: nil, sourceFormatHint: audioDesc)
-        aIn.expectsMediaDataInRealTime = false
-
-        // Timecode: one sample holding the first frame number, lasting the whole clip.
-        var newTCDesc: CMTimeCodeFormatDescription?
-        guard CMTimeCodeFormatDescriptionCreate(allocator: kCFAllocatorDefault,
-                                                timeCodeFormatType: CMTimeCodeFormatType(kCMTimeCodeFormatType_TimeCode32),
-                                                frameDuration: CMTime(value: 1, timescale: fps), frameQuanta: UInt32(fps),
-                                                flags: UInt32(kCMTimeCodeFlag_24HourMax), extensions: nil,
-                                                formatDescriptionOut: &newTCDesc) == noErr, let tcDesc = newTCDesc else { return false }
-        let tIn = AVAssetWriterInput(mediaType: .timecode, outputSettings: nil, sourceFormatHint: tcDesc)
-        tIn.expectsMediaDataInRealTime = false
-
-        stage = "adding inputs (video \(writer.canAdd(vIn)), audio \(writer.canAdd(aIn)), timecode \(writer.canAdd(tIn)))"
-        guard writer.canAdd(vIn), writer.canAdd(aIn), writer.canAdd(tIn) else { return false }
-        writer.add(vIn)
-        writer.add(aIn)
-        writer.add(tIn)
-        let kind = AVAssetTrack.AssociationType.timecode.rawValue
-        if vIn.canAddTrackAssociation(withTrackOf: tIn, type: kind) { vIn.addTrackAssociation(withTrackOf: tIn, type: kind) }
-        stage = "start writing"
-        guard writer.startWriting() else { return false }
-        writer.startSession(atSourceTime: .zero)
-
-        stage = "timecode sample"
-        guard let tcSample = timecodeSample(tcDesc), waitReady(tIn), tIn.append(tcSample) else {
-            writer.cancelWriting()
-            return false
-        }
-        tIn.markAsFinished()
-
-        // 0.2-second slices of picture and sound, so the writer can interleave them.
-        let perSlice = 5, audioPerSlice = 9_600
-        for slice in 0..<(frames / perSlice) {
-            stage = "video slice \(slice)"
-            for f in (slice * perSlice)..<((slice + 1) * perSlice) {
-                guard waitReady(vIn), let pb = picture(f, adaptor: adaptor, w: w, h: h),
-                      adaptor.append(pb, withPresentationTime: CMTime(value: CMTimeValue(f), timescale: fps)) else {
-                    writer.cancelWriting()
-                    return false
-                }
-            }
-            stage = "audio slice \(slice)"
-            guard waitReady(aIn), let s = sound(start: slice * audioPerSlice, count: audioPerSlice, desc: audioDesc),
-                  aIn.append(s) else {
-                writer.cancelWriting()
-                return false
-            }
-        }
-        vIn.markAsFinished()
-        aIn.markAsFinished()
-        stage = "finishing"
-        writer.endSession(atSourceTime: CMTime(value: CMTimeValue(frames), timescale: fps))
-        let done = DispatchSemaphore(value: 0)
-        writer.finishWriting { done.signal() }
-        done.wait()
-        return writer.status == .completed
-    }
-
-    private static func picture(_ f: Int, adaptor: AVAssetWriterInputPixelBufferAdaptor, w: Int, h: Int) -> CVPixelBuffer? {
-        var made: CVPixelBuffer?
-        if let pool = adaptor.pixelBufferPool {
-            _ = CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made)
-        }
-        if made == nil {
-            _ = CVPixelBufferCreate(kCFAllocatorDefault, w, h, kCVPixelFormatType_32BGRA, nil, &made)
-        }
-        guard let pb = made else { return nil }
-        CVPixelBufferLockBaseAddress(pb, CVPixelBufferLockFlags(rawValue: 0))
-        defer { CVPixelBufferUnlockBaseAddress(pb, CVPixelBufferLockFlags(rawValue: 0)) }
-        guard let raw = CVPixelBufferGetBaseAddress(pb) else { return nil }
-        let base = raw.assumingMemoryBound(to: UInt8.self)
-        let row = CVPixelBufferGetBytesPerRow(pb)
-        for y in 0..<h {
-            let line = base + y * row
-            for x in 0..<w {
-                let p = line + x * 4
-                p[0] = UInt8(truncatingIfNeeded: x + f * 8)
-                p[1] = UInt8(truncatingIfNeeded: y * 2)
-                p[2] = UInt8(truncatingIfNeeded: f * 5)
-                p[3] = 255
-            }
-        }
-        return pb
-    }
-
-    private static func sound(start: Int, count: Int, desc: CMAudioFormatDescription) -> CMSampleBuffer? {
-        var pcm = [Int16](repeating: 0, count: count * 2)
-        for i in 0..<count {
-            let v = Int16(sin(Double(start + i) * 2 * Double.pi * 440 / 48_000) * 8_000)
-            pcm[2 * i] = v
-            pcm[2 * i + 1] = v
-        }
-        let bytes = count * 4
-        var newBlock: CMBlockBuffer?
-        guard CMBlockBufferCreateWithMemoryBlock(allocator: kCFAllocatorDefault, memoryBlock: nil, blockLength: bytes,
-                                                 blockAllocator: kCFAllocatorDefault, customBlockSource: nil,
-                                                 offsetToData: 0, dataLength: bytes, flags: 0,
-                                                 blockBufferOut: &newBlock) == kCMBlockBufferNoErr, let block = newBlock else { return nil }
-        let copied = pcm.withUnsafeBytes { buf -> OSStatus in
-            guard let p = buf.baseAddress else { return -1 }
-            return CMBlockBufferReplaceDataBytes(with: p, blockBuffer: block, offsetIntoDestination: 0, dataLength: bytes)
-        }
-        guard copied == kCMBlockBufferNoErr else { return nil }
-        var sample: CMSampleBuffer?
-        guard CMAudioSampleBufferCreateReadyWithPacketDescriptions(allocator: kCFAllocatorDefault, dataBuffer: block,
-                                                                   formatDescription: desc, sampleCount: count,
-                                                                   presentationTimeStamp: CMTime(value: CMTimeValue(start), timescale: 48_000),
-                                                                   packetDescriptions: nil, sampleBufferOut: &sample) == noErr else { return nil }
-        return sample
-    }
-
-    private static func timecodeSample(_ desc: CMTimeCodeFormatDescription) -> CMSampleBuffer? {
-        var frame = startFrame.bigEndian
-        var newBlock: CMBlockBuffer?
-        guard CMBlockBufferCreateWithMemoryBlock(allocator: kCFAllocatorDefault, memoryBlock: nil, blockLength: 4,
-                                                 blockAllocator: kCFAllocatorDefault, customBlockSource: nil,
-                                                 offsetToData: 0, dataLength: 4, flags: 0,
-                                                 blockBufferOut: &newBlock) == kCMBlockBufferNoErr, let block = newBlock else { return nil }
-        let copied = withUnsafeBytes(of: &frame) { buf -> OSStatus in
-            guard let p = buf.baseAddress else { return -1 }
-            return CMBlockBufferReplaceDataBytes(with: p, blockBuffer: block, offsetIntoDestination: 0, dataLength: 4)
-        }
-        guard copied == kCMBlockBufferNoErr else { return nil }
-        var timing = CMSampleTimingInfo(duration: CMTime(value: CMTimeValue(frames), timescale: fps),
-                                        presentationTimeStamp: .zero, decodeTimeStamp: .invalid)
-        var size = 4
-        var sample: CMSampleBuffer?
-        guard CMSampleBufferCreate(allocator: kCFAllocatorDefault, dataBuffer: block, dataReady: true,
-                                   makeDataReadyCallback: nil, refcon: nil, formatDescription: desc, sampleCount: 1,
-                                   sampleTimingEntryCount: 1, sampleTimingArray: &timing,
-                                   sampleSizeEntryCount: 1, sampleSizeArray: &size, sampleBufferOut: &sample) == noErr else { return nil }
-        return sample
     }
 }

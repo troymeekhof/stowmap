@@ -87,106 +87,12 @@ enum ReportTests {
 
     /// A short H.264 QuickTime movie (160×90, 24 fps) with a timecode track starting at `startFrame`.
     static func makeMovie(_ path: String, frames: Int, startFrame: Int32) -> Bool {
-        let url = URL(fileURLWithPath: path)
-        try? FileManager.default.removeItem(at: url)
-        guard let writer = try? AVAssetWriter(outputURL: url, fileType: .mov) else { return false }
-        let w = 160, h = 90
-        let video = AVAssetWriterInput(mediaType: .video, outputSettings: [
-            AVVideoCodecKey: AVVideoCodecType.h264,
-            AVVideoWidthKey: w,
-            AVVideoHeightKey: h,
-        ])
-        video.expectsMediaDataInRealTime = false
-        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: video, sourcePixelBufferAttributes: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-            kCVPixelBufferWidthKey as String: w,
-            kCVPixelBufferHeightKey as String: h,
-        ])
-        guard writer.canAdd(video) else { return false }
-        writer.add(video)
-
-        // Timecode track: one sample holding the starting frame number, big-endian.
-        var desc: CMTimeCodeFormatDescription?
-        let made = CMTimeCodeFormatDescriptionCreate(allocator: kCFAllocatorDefault,
-                                                     timeCodeFormatType: CMTimeCodeFormatType(kCMTimeCodeFormatType_TimeCode32),
-                                                     frameDuration: CMTime(value: 1, timescale: 24), frameQuanta: 24,
-                                                     flags: 0, extensions: nil, formatDescriptionOut: &desc)
-        var timecodeInput: AVAssetWriterInput?
-        if made == 0, let format = desc {
-            let tc = AVAssetWriterInput(mediaType: .timecode, outputSettings: nil, sourceFormatHint: format)
-            tc.expectsMediaDataInRealTime = false
-            if writer.canAdd(tc) {
-                writer.add(tc)
-                video.addTrackAssociation(withTrackOf: tc, type: AVAssetTrack.AssociationType.timecode.rawValue)
-                timecodeInput = tc
-            }
+        for tc in [TestClip.Timecode.single, .perSecond] {
+            let r = TestClip.write(path, codec: .h264, width: 160, height: 90, fps: 24, frames: frames,
+                                   startFrame: startFrame, audio: false, timecode: tc)
+            print("INFO  report: test movie with \(tc) timecode: \(r.note)" + (r.ok ? " (\(TestClip.describe(path)))" : ""))
+            if r.ok && OffloadReport.startTimecodeForTest(path) != nil { return true }
         }
-
-        guard writer.startWriting() else { return false }
-        writer.startSession(atSourceTime: .zero)
-
-        func waitFor(_ input: AVAssetWriterInput) -> Bool {
-            var spins = 0
-            while !input.isReadyForMoreMediaData {
-                usleep(2000)
-                spins += 1
-                if spins > 2500 || writer.status == .failed { return false }
-            }
-            return true
-        }
-
-        // The timecode sample goes first so the writer never waits on it while frames are appended.
-        if let tc = timecodeInput, let format = desc {
-            var bigEndian = startFrame.bigEndian
-            var block: CMBlockBuffer?
-            var sample: CMSampleBuffer?
-            if CMBlockBufferCreateWithMemoryBlock(allocator: kCFAllocatorDefault, memoryBlock: nil, blockLength: 4,
-                                                  blockAllocator: kCFAllocatorDefault, customBlockSource: nil,
-                                                  offsetToData: 0, dataLength: 4, flags: 0, blockBufferOut: &block) == 0,
-               let bb = block, CMBlockBufferAssureBlockMemory(bb) == 0,
-               CMBlockBufferReplaceDataBytes(with: &bigEndian, blockBuffer: bb, offsetIntoDestination: 0, dataLength: 4) == 0 {
-                var timing = CMSampleTimingInfo(duration: CMTime(value: CMTimeValue(frames), timescale: 24),
-                                                presentationTimeStamp: .zero, decodeTimeStamp: .invalid)
-                var size = 4
-                if CMSampleBufferCreate(allocator: kCFAllocatorDefault, dataBuffer: bb, dataReady: true,
-                                        makeDataReadyCallback: nil, refcon: nil, formatDescription: format,
-                                        sampleCount: 1, sampleTimingEntryCount: 1, sampleTimingArray: &timing,
-                                        sampleSizeEntryCount: 1, sampleSizeArray: &size, sampleBufferOut: &sample) == 0,
-                   let sb = sample, waitFor(tc) {
-                    _ = tc.append(sb)
-                }
-            }
-            tc.markAsFinished()
-        }
-
-        for i in 0..<frames {
-            var pixels: CVPixelBuffer?
-            _ = CVPixelBufferCreate(kCFAllocatorDefault, w, h, kCVPixelFormatType_32BGRA, nil, &pixels)
-            guard let buffer = pixels else { return false }
-            CVPixelBufferLockBaseAddress(buffer, [])
-            if let base = CVPixelBufferGetBaseAddress(buffer) {
-                let row = CVPixelBufferGetBytesPerRow(buffer)
-                let p = base.assumingMemoryBound(to: UInt8.self)
-                for y in 0..<h {
-                    for x in 0..<w {
-                        let o = y * row + x * 4
-                        p[o] = UInt8(x * 255 / w)
-                        p[o + 1] = UInt8(y * 255 / h)
-                        p[o + 2] = UInt8((i * 20) & 0xff)
-                        p[o + 3] = 255
-                    }
-                }
-            }
-            CVPixelBufferUnlockBaseAddress(buffer, [])
-            guard waitFor(video), adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(i), timescale: 24)) else {
-                return false
-            }
-        }
-        video.markAsFinished()
-
-        let done = DispatchSemaphore(value: 0)
-        writer.finishWriting { done.signal() }
-        guard done.wait(timeout: .now() + 20) == .success else { return false }
-        return writer.status == .completed
+        return FileManager.default.fileExists(atPath: path)
     }
 }
