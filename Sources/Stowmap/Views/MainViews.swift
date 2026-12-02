@@ -43,6 +43,7 @@ struct ContentView: View {
           }
         }
         .foregroundStyle(.white)
+        .driveCheckSheet()
         .overlay {
             if dropTargeted {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -318,6 +319,9 @@ struct Sidebar: View {
                                             .contextMenu {
                                                 Button("Open in Finder") { Finder.open(v.path) }
                                                 Button(session.result == nil ? "Scan" : "Rescan") { session.start() }
+                                                if v.kind != .folder {
+                                                    Button("Test Speed and Health…") { DriveCheckCenter.shared.open(v) }
+                                                }
                                                 if v.kind == .folder {
                                                     Divider()
                                                     Button("Remove from Sidebar") { model.removeFolder(v) }
@@ -677,6 +681,13 @@ struct DetailView: View {
                         .monospacedDigit().lineLimit(1).truncationMode(.middle)
                 }
                 Spacer(minLength: 8)
+                if v.kind != .folder {
+                    Button { DriveCheckCenter.shared.open(v) } label: {
+                        Label("Test Drive…", systemImage: "speedometer")
+                    }
+                    .buttonStyle(QuietButtonStyle())
+                    .help("Test this drive's speed and health")
+                }
                 if let r = session.result, !session.isScanning {
                     Pill(text: r.fromCache ? "Saved \(Fmt.ago(r.date))" : "Scanned \(Fmt.ago(r.date))",
                          color: r.fromCache ? Theme.amber : Theme.good)
