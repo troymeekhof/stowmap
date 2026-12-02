@@ -362,6 +362,7 @@ private struct CopySetupView: View {
                     }
                     .toggleStyle(.checkbox).font(.system(size: 12))
                     ProxyOptionRow()
+                    CopyExtraOptions()
                     if transfer.conflict == .replace {
                         Label("Replace overwrites files that are already in the destination.", systemImage: "exclamationmark.triangle.fill")
                             .font(.system(size: 11.5)).foregroundStyle(Theme.warn)
@@ -423,6 +424,14 @@ private struct CopyRunningView: View {
                     Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 13)).foregroundStyle(Theme.amber)
                     Text(note).font(.system(size: 12)).foregroundStyle(Theme.amber)
                         .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 6)
+            }
+            if let note = run.reportNote {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small).scaleEffect(0.7)
+                    Text(note).font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 6)
@@ -792,6 +801,10 @@ private struct CopyDoneView: View {
                                 Button { Finder.reveal(list) } label: { Label("Show Checksum List", systemImage: "list.bullet.rectangle") }
                                     .buttonStyle(QuietButtonStyle())
                             }
+                            if let report = s.reportPaths.first {
+                                Button { Finder.reveal(report) } label: { Label("Show Report", systemImage: "doc.richtext") }
+                                    .buttonStyle(QuietButtonStyle())
+                            }
                             Button { transfer.reset() } label: { Label("New Copy", systemImage: "plus") }
                                 .buttonStyle(QuietButtonStyle(tint: Theme.cyan))
                         }
@@ -850,6 +863,10 @@ private struct CopyDoneView: View {
             parts.append("\(Fmt.count(s.alreadyThere)) were already in the destination and identical.")
         }
         if !s.listPaths.isEmpty { parts.append("A checksum list was saved in each destination.") }
+        if !s.reportPaths.isEmpty {
+            parts.append(s.listPaths.isEmpty ? "An offload report (PDF) was saved in each destination." : "So was an offload report (PDF).")
+        }
+        else if job.options.report && s.phase != .stopped { parts.append("The offload report couldn't be written.") }
         if !s.problems.isEmpty { parts.append("Nothing was replaced or deleted. The files listed below did not copy cleanly.") }
         return parts.joined(separator: " ")
     }

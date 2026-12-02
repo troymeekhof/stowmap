@@ -123,6 +123,38 @@ enum SelfTest {
             check(r.problems.isEmpty && r.good == files.count, "\(kind.title) copy verifies")
         }
 
+        // 9b. A file name prefix: every file at every depth gets it (folders and hidden files don't), and the
+        //     prefixed names are what gets verified, listed and recognised on a second run.
+        check(NamePrefix.clean(" A0/0:1_\n") == "A001_", "a name prefix loses slashes, colons and line breaks")
+        check(NamePrefix.apply("X_", to: "Proj/sub/d.bin") == "Proj/sub/X_d.bin" && NamePrefix.apply("X_", to: "a.bin") == "X_a.bin"
+              && NamePrefix.apply("X_", to: "Proj/.hidden") == "Proj/.hidden" && NamePrefix.apply("", to: "a.bin") == "a.bin",
+              "a name prefix goes on the file name only")
+        check(NamePrefix.looksLikeCameraName("C0001.MP4") && NamePrefix.looksLikeCameraName("A001C003_230101_R1AB.mov")
+              && !NamePrefix.looksLikeCameraName("notes.txt"), "camera clip names are recognised")
+        let d5 = base + "/d5"
+        try? fm.createDirectory(atPath: d5, withIntermediateDirectories: true)
+        var po = TransferOptions(hash: .xxh64, verify: .destination, conflict: .skip)
+        po.namePrefix = "X_"
+        var ps = copy([d5], po)
+        let prefixed = ["X_a.bin", "X_b.bin", "X_c.bin", "X_big.bin", "sub/X_d.bin", ".hidden"]
+        check(ps.problems.isEmpty && ps.good == files.count, "a copy with a name prefix verifies every file")
+        check(zip(files, prefixed).allSatisfy { fm.contentsEqual(atPath: proj + "/" + $0.0, andPath: d5 + "/Proj/" + $0.1) },
+              "every file lands with the prefix, at every depth")
+        check(!fm.fileExists(atPath: d5 + "/Proj/a.bin") && !fm.fileExists(atPath: d5 + "/Proj/sub/d.bin")
+              && fm.fileExists(atPath: d5 + "/Proj/sub") && !fm.fileExists(atPath: d5 + "/X_Proj"),
+              "folder names are kept and no unprefixed copies are written")
+        let pList = ps.listPaths.first(where: { $0.hasSuffix(".xxh64") }).flatMap { try? String(contentsOfFile: $0, encoding: .utf8) } ?? ""
+        let pMHL = ps.listPaths.first(where: { $0.hasSuffix(".mhl") }).flatMap { try? String(contentsOfFile: $0, encoding: .utf8) } ?? ""
+        check(pList.contains("\(bigHash)  Proj/X_big.bin") && pMHL.contains("<file>Proj/X_big.bin</file>"),
+              "the checksum list and MHL name the prefixed files")
+        check(ps.recent.contains(where: { $0.rel == "Proj/sub/X_d.bin" }), "results show the prefixed name")
+        ps = copy([d5], po)
+        check(ps.problems.isEmpty && ps.alreadyThere == files.count, "a second prefixed run finds every file already there")
+        po.conflict = .keepBoth
+        ps = copy([d5], po)
+        check(ps.problems.isEmpty && fm.contentsEqual(atPath: proj + "/c.bin", andPath: d5 + "/Proj/X_c 2.bin"),
+              "Keep both works with prefixed names")
+
         // 10. Check a copy: complete, then with a missing, a short, an extra and a silently changed file.
         let cmp = TransferOptions()
         var r = CompareJob().run(original: proj, copy: d2 + "/Proj", full: true, options: cmp)
@@ -171,7 +203,10 @@ enum SelfTest {
         if let c = Hardware.expected(forPath: base) { print("INFO  this disk looks like \(c.label), about \(Int(c.mbps)) MB/s") }
         else { print("INFO  this disk's class could not be determined") }
 
-        // 12. Integrity checks on real files of each kind, good and damaged.
+        // 12. The offload report (PDF), with a real movie when this Mac can write one.
+        ReportTests.run(base: base, check: check)
+
+        // 13. Integrity checks on real files of each kind, good and damaged.
         IntegrityTests.run(base: base, check: check)
 
         // 13. Test Drive: a tiny speed test that leaves nothing behind, and diskutil health parsing.
