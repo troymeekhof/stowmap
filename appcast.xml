@@ -3,6 +3,15 @@
   <channel>
     <title>Stowmap</title>
     <item>
+      <title>Version 1.8</title>
+      <pubDate>Wed, 02 Dec 2026 19:33:55 GMT</pubDate>
+      <sparkle:version>1.8</sparkle:version>
+      <sparkle:shortVersionString>1.8</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Integrity report: when a check finishes, Stowmap saves a PDF with what each file showed, files that need attention and their clean copies, the footage details and a contact sheet. Colour details in both reports: colour space, gamma or log curve (S-Log3, Apple Log, C-Log, V-Log, LogC and more), camera gamut, chroma and bit depth, read from the clip itself, with camera raw marked as set in grading. Report titles no longer get cut off. Proxies and Test Drive have their own places on the left. Proxies a copy asks for show in the queue right away and wait for the copy to verify. Right-click a queue item to pause, stop, reorder, change or remove it, and the queue shows the time left for everything in it.</p>]]></description>
+      <enclosure url="https://github.com/troymeekhof/stowmap/releases/download/v1.8/Stowmap-1.8.zip" type="application/octet-stream" sparkle:edSignature="ICiJw4z+/FIO/+8g41KNpn7ZswpZYRGdOjy61N21P6vSyyNoGiuteUApTkOsqSfVl9UfvBot3k8tV23mG53xDw==" length="6700881" />
+    </item>
+    <item>
       <title>Version 1.7</title>
       <pubDate>Wed, 02 Dec 2026 16:37:22 GMT</pubDate>
       <sparkle:version>1.7</sparkle:version>
