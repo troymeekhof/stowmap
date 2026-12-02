@@ -40,6 +40,22 @@ Stowmap checks for a new version once a day. Gear menu → **Check for Updates�
   only when complete; existing files are never replaced unless you choose Replace. Writes an MHL and a
   plain checksum list. **Check a Copy** compares a folder with its copy and lists what is missing,
   different or extra.
+- **Offload report.** Tick one box and each destination gets a one-page PDF: what was copied, where,
+  whether every file verified, and the footage technicals (codec, resolution, frame rate, timecode, audio,
+  colour) with a contact sheet. Long card lists continue on extra pages.
+- **Proxies for DaVinci Resolve.** ProRes 422 Proxy / LT or H.264 at half, quarter, 1080 or 720, written to a
+  `Proxy` folder beside each clip with the same name, timecode, length and audio channels, so Resolve links
+  them on import. Run them after a verified copy or on any folder. Camera raw (BRAW, R3D, ARRIRAW) is left
+  alone; Resolve plays it natively.
+- **Offload presets.** Save destinations, folder naming (`{date}`, `{card}`, `{n}` reel numbers) and copy
+  settings as a preset. When a matching camera card is plugged in, Stowmap offers the preset, or starts it on
+  its own. With Eject when verified, the card is ejected only after every file is verified on every
+  destination, then you're told it's safe to format.
+- **File name prefix.** Under More options: add something like `A001_` to the front of every copied file so
+  clips from different cards never collide.
+- **Test Drive.** Right-click any drive: big-file and small-file speed, which codecs it can play and record,
+  health from the drive's own monitoring (SMART) where it reports it, format notes (exFAT, FAT32), and a history
+  that flags a drive getting slower.
 - **Search.** One box (⌘F) finds files and folders by name on every drive you've scanned, largest first.
 - **Duplicates.** Finds identical files across drives: same size, then matching samples from the start,
   middle and end, then a full byte-for-byte check when you ask. Always leaves one copy of each set.
@@ -84,6 +100,14 @@ Sources/Stowmap/Transfer.swift        copy engine, checksum lists, folder compar
 Sources/Stowmap/TransferModel.swift   Copy & Verify state, speed, time left
 Sources/Stowmap/Pace.swift            what each drive or link should manage; slow-pace notes
 Sources/Stowmap/SelfTest.swift        `Stowmap --selftest`, run by CI before every release
+Sources/Stowmap/OffloadReport*.swift  offload report: footage technicals + PDF drawing
+Sources/Stowmap/NamePrefix.swift      file name prefix applied by the copy engine
+Sources/Stowmap/Proxies.swift         Resolve proxy encoder (AVAssetReader/Writer, timecode track)
+Sources/Stowmap/ProxyQueue.swift      proxy jobs in the copy queue
+Sources/Stowmap/Presets.swift         offload presets, folder templates, preset store
+Sources/Stowmap/CardDetect.swift      camera card recognition from folder layout
+Sources/Stowmap/OffloadAutomation.swift  card mounted → offer/start preset → eject when verified
+Sources/Stowmap/DriveCheck.swift      Test Drive: speed, diskutil health, codec verdicts, history
 Sources/Stowmap/Tools.swift           search and duplicate matching across drives
 Sources/Stowmap/AppModel.swift        volume discovery, ScanSession (scan/navigate/collect), saved index, Finder actions
 Sources/Stowmap/Views/Theme.swift     colours, Card, buttons, GlassTabs, row pieces

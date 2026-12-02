@@ -375,6 +375,16 @@ final class TransferEngine: @unchecked Sendable {
 
     func run() {
         update { $0.phase = .running; $0.started = Date() }
+        // Anything that couldn't be listed on the source wasn't copied: it must show as a problem, never as done
+        // (an offload preset ejects a card only when there are no problems).
+        if !plan.unreadable.isEmpty {
+            let n = destinations.count
+            let missed = plan.unreadable.enumerated().map { i, path in
+                FileResult(id: -1 - i, rel: path, size: 0,
+                           states: Array(repeating: FileState.failed("Couldn't be read on the source"), count: n))
+            }
+            update { $0.problems.append(contentsOf: missed) }
+        }
         var folders: [PlanEntry] = []
         var index = 0
         let fileEntries = plan.entries.filter { $0.kind == .file }

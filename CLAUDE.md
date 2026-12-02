@@ -19,7 +19,7 @@ See the Files table in README.md. Key types:
 - `ScanStore`: per-volume saved index in `~/Library/Application Support/Stowmap/Index` (JSON + lzfse,
   entries under ~1 MB rolled up).
 
-## Features (as of 1.6)
+## Features (as of 1.7)
 
 Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Scan All Drives, Leave Feedback.
 - Maps (Map / Tree / File Types / Largest Files), Collector → Trash, or confirmed permanent delete on
@@ -45,6 +45,19 @@ Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Sc
   → read every byte. Frame rules tripped by ~every frame are treated as an odd writer, not damage.
   `IOMeter` times drive waits for the bottleneck line. `CopyHunt` finds copies by name (maps + backup
   folders), compares bytes, restores in place keeping "Name (damaged).ext". Self-test: SelfTestIntegrity.swift.
+- 1.7 DIT tools:
+  - Offload report (OffloadReport.swift reads media, OffloadReportPDF.swift draws; Views/CopyExtraOptions.swift):
+    `TransferOptions.report`; made in `JobRun.finished()` before onFinish, written to each destination root.
+  - Name prefix (NamePrefix.swift): applied once in the engine's copyFile, so destination path, conflicts,
+    FileResult.rel and MHL all use the prefixed name. Check a Copy against a prefixed copy reports names as missing.
+  - Resolve proxies (Proxies.swift, ProxyQueue.swift, Views/ProxyViews.swift): `<clipdir>/Proxy/<base>.mov`,
+    same timecode/duration/audio channels; an external queue job kind `.proxies`; auto-run after a copy that ends
+    `.done` with `options.proxies.enabled`, from the first destination.
+  - Offload presets (Presets.swift, CardDetect.swift, OffloadAutomation.swift, Views/PresetViews.swift): JSON in
+    Application Support/Stowmap/Presets.json; mount hook in AppModel; ejects only when the job is `.done`, verify
+    isn't off, zero problems and no destination dropped out. Source folders that couldn't be listed are problems.
+  - Test Drive (DriveCheck.swift, Views/DriveCheckViews.swift): sidebar right-click / drive header; history in
+    Application Support/Stowmap/DriveTests.json.
 - Pace.swift: what each drive/link should manage; quiet notes only when a job is well under that.
 - Network shares are listed with `getattrlistbulk` (DirLister.bulk), falling back to readdir + stat.
 - `design/` is the visual source of truth (stageshow-ui mocks; see design/README.md).
