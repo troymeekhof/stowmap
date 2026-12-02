@@ -3,6 +3,15 @@
   <channel>
     <title>Stowmap</title>
     <item>
+      <title>Version 1.7</title>
+      <pubDate>Wed, 02 Dec 2026 16:37:22 GMT</pubDate>
+      <sparkle:version>1.7</sparkle:version>
+      <sparkle:shortVersionString>1.7</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>New tools for offloads. Offload report: tick one box and each destination gets a PDF with what was copied, whether every file verified, and the footage details with a contact sheet. Proxies for DaVinci Resolve: ProRes Proxy or H.264 in a Proxy folder beside each clip, same name and timecode, so Resolve links them on import. Offload presets: when a known camera card is plugged in, Stowmap offers your preset or starts it, and can eject the card once every file is verified. Test Drive: right-click a drive to measure its speed, see which codecs it can handle and check its health. File name prefix under More options. The Duplicates label on the left no longer gets cut off.</p>]]></description>
+      <enclosure url="https://github.com/troymeekhof/stowmap/releases/download/v1.7/Stowmap-1.7.zip" type="application/octet-stream" sparkle:edSignature="HqX4ZDyo4UYmehFcWEss0ORdJnoizxj0/PaAa/6jv5B+pW693aSXdWdOJnEgRgBhULTiqNYAW5/h363w2vtvCw==" length="6434982" />
+    </item>
+    <item>
       <title>Version 1.6.1</title>
       <pubDate>Wed, 02 Dec 2026 15:12:47 GMT</pubDate>
       <sparkle:version>1.6.1</sparkle:version>
