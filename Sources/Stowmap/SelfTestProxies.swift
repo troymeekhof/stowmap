@@ -102,23 +102,7 @@ enum ProxyTests {
 
     /// The first frame number in the movie's timecode track, or nil when it has none.
     static func timecodeFrame(_ asset: AVAsset) -> Int? {
-        guard let track = asset.tracks(withMediaType: .timecode).first,
-              let desc = (track.formatDescriptions.first as CFTypeRef?).map({ $0 as! CMFormatDescription }),
-              let reader = try? AVAssetReader(asset: asset) else { return nil }
-        let out = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
-        guard reader.canAdd(out) else { return nil }
-        reader.add(out)
-        guard reader.startReading(), let sample = out.copyNextSampleBuffer(),
-              let block = CMSampleBufferGetDataBuffer(sample) else { return nil }
-        defer { reader.cancelReading() }
-        if CMFormatDescriptionGetMediaSubType(desc) == CMTimeCodeFormatType(kCMTimeCodeFormatType_TimeCode64) {
-            var v: Int64 = 0
-            guard CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: 8, destination: &v) == kCMBlockBufferNoErr else { return nil }
-            return Int(Int64(bigEndian: v))
-        }
-        var v: Int32 = 0
-        guard CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: 4, destination: &v) == kCMBlockBufferNoErr else { return nil }
-        return Int(Int32(bigEndian: v))
+        TimecodeRead.start(asset).map { Int($0.frame) }
     }
 
     static func audioChannels(_ asset: AVAsset) -> Int {

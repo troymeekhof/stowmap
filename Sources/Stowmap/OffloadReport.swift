@@ -361,30 +361,8 @@ enum OffloadReport {
 
     /// The first frame number in the timecode track, as HH:MM:SS:FF (";" before the frames for drop frame).
     private static func startTimecode(_ asset: AVURLAsset) -> String? {
-        guard let track = asset.tracks(withMediaType: .timecode).first, let fd = formatDescription(track) else { return nil }
-        let type = fourCC(CMFormatDescriptionGetMediaSubType(fd))
-        guard type == "tmcd" || type == "tc64" else { return nil }
-        guard let reader = try? AVAssetReader(asset: asset) else { return nil }
-        let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
-        guard reader.canAdd(output) else { return nil }
-        reader.add(output)
-        guard reader.startReading() else { return nil }
-        defer { reader.cancelReading() }
-        guard let sample = output.copyNextSampleBuffer(), let block = CMSampleBufferGetDataBuffer(sample) else { return nil }
-        var frame: Int64 = 0
-        if type == "tc64" {
-            var raw: Int64 = 0
-            guard CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: 8, destination: &raw) == 0 else { return nil }
-            frame = Int64(bigEndian: raw)
-        } else {
-            var raw: Int32 = 0
-            guard CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: 4, destination: &raw) == 0 else { return nil }
-            frame = Int64(Int32(bigEndian: raw))
-        }
-        let quanta = Int(CMTimeCodeFormatDescriptionGetFrameQuanta(fd))
-        let flags = CMTimeCodeFormatDescriptionGetTimeCodeFlags(fd)
-        guard quanta > 0, frame >= 0 else { return nil }
-        return timecode(frame: frame, quanta: quanta, dropFrame: flags & 1 != 0)
+        guard let t = TimecodeRead.start(asset) else { return nil }
+        return timecode(frame: t.frame, quanta: t.quanta, dropFrame: t.dropFrame)
     }
 
     static func timecode(frame: Int64, quanta: Int, dropFrame: Bool) -> String {

@@ -165,7 +165,8 @@ enum TestClip {
         let v = asset.tracks(withMediaType: .video).count
         let a = asset.tracks(withMediaType: .audio).count
         let t = asset.tracks(withMediaType: .timecode).count
-        let tc = OffloadReport.startTimecodeForTest(path) ?? "none"
+        var why = ""
+        let tc = TimecodeRead.start(asset, why: &why).map { "frame \($0.frame) at \($0.quanta) fps" } ?? "none: \(why)"
         return "video \(v), audio \(a), timecode tracks \(t), start \(tc), \(String(format: "%.2f", asset.duration.seconds)) s"
     }
 
