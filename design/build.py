@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Builds design/interface.html: the interface design for Stowmap (source of truth for the SwiftUI views).
-States: ?s=map | tree | types | largest | scanning | idle | search | duplicates | copy-setup | copy-running | copy-pace | queue | copy-done | check-copy.
+States: ?s=map | tree | types | largest | scanning | idle | search | duplicates | copy-setup | copy-card | copy-running | copy-pace | queue | copy-done | check-copy
+| proxies | test-drive | drive-test | drive-health (1.7).
 Window: the 104 px rail (rail.py); the drive sidebar only on Disk Map pages and Search.  Icons: Phosphor (fill), inlined."""
 import math, os, sys, html
 import rail as RAIL
@@ -371,6 +372,7 @@ def copy_right(mode=0, running=False, queue=None):
     h = ""
     if running:
         h += f'<button class="quiet">{icon("pause")}Pause</button><button class="quiet red">{icon("stop")}Stop</button>'
+    h += f'<button class="quiet">{icon("sim-card")}Presets{icon("caret-up-down","cd")}</button>'
     h += ('<div class="tabs gt">' + "".join(f'<div class="tab{" on" if i == mode else ""}">{icon(ic)}{n}</div>'
                                            for i, (n, ic) in enumerate([("New Copy", "tray-arrow-down"), ("Check a Copy", "list-checks")])) + '</div>')
     if queue == "open":
@@ -383,7 +385,27 @@ def copy_right(mode=0, running=False, queue=None):
 
 MODE = lambda i: copy_right(i)
 
-def copy_setup_state():
+def cbx(on):
+    return f'<span class="cbx{" on" if on else ""}">{icon("check") if on else ""}</span>'
+
+def extra_opts():
+    """1.7, as ProxyOptionRow + CopyExtraOptions under the copy options: the proxies row, the report checkbox, More options."""
+    def menu(v): return f'<button class="quiet mn">{v}{icon("caret-up-down","cd")}</button>'
+    return ('<div class="xopts">'
+            f'<div class="xo">{cbx(True)}<span>Make proxies for DaVinci Resolve</span>{menu("Half size")}{menu("ProRes 422 Proxy")}'
+            f'<span class="grow"></span><button class="quiet sm">{icon("film-slate")}Make Proxies…</button></div>'
+            '<div class="xn">Saved in a Proxy folder beside each clip. Resolve links them on import.</div>'
+            f'<div class="xo">{cbx(True)}<span>Add an offload report (PDF) in each destination</span></div>'
+            f'<div class="xo xmore">{icon("caret-right","cr")}<span>More options  ·  names start with A001_</span></div>'
+            '</div>')
+
+def offload_banner():
+    """1.7 OffloadBanner: a camera card that fits a preset was plugged in."""
+    return (f'<div class="obn">{icon("sim-card","oi")}<div class="ot"><b>Sony card A007 plugged in. Offload with ‘Shoot day’?</b>'
+            '<small>To Footage SSD and Studio NAS as A007, ejected once verified.</small></div><span class="grow"></span>'
+            f'<button class="quiet">Not now</button><button class="quiet cy">{icon("arrow-circle-right")}Offload</button></div>')
+
+def copy_setup_state(banner=False):
     SRC = [("A-Cam", "/2026/11 Lakeshore Wedding", 148.6, "412 files"), ("B-Cam", "/2026/11 Lakeshore Wedding", 41.2, "186 files"),
            ("Drone", "/2026/11 Lakeshore Wedding", 22.6, "84 files"), ("Footage", "/2026/10 Brand Film", 71.3, "212 files"),
            ("Audio", "/2026/10 Brand Film", 6.4, "96 files"), ("Project Files", "/2026/10 Brand Film", 21.9, "214 files")]
@@ -401,11 +423,91 @@ def copy_setup_state():
     def menu(l, v): return f'<div class="opt"><small>{l}</small><button class="quiet">{v}{icon("caret-up-down","cd")}</button></div>'
     def sw(l, on): return f'<div class="opt"><small>{l}</small><span class="sw{" on" if on else ""}"><i></i></span></div>'
     opts = ('<div class="card opts">' + menu("Checksum", "xxHash64") + menu("Verify", "Destination") + menu("If a file exists", "Skip") +
-            sw("Include hidden files", False) + sw("Write checksum list (MHL)", True) + '</div>')
+            sw("Include hidden files", False) + sw("Write checksum list (MHL)", True) + extra_opts() + '</div>')
     foot = (f'<div class="go"><div class="sum"><b>1,204 files  ·  312 GB to 2 destinations</b><span>Needs 624 GB. Both destinations have room.</span></div>'
             f'<button class="glow xl">{icon("shield-check")}Start Copy</button></div>')
+    if banner:   # fewer sources, so the form still fits under the banner
+        SRC = SRC[:3]
+        src = "".join(f'<div class="crow"><span class="sic" style="color:#4DBFFF">{icon("folder")}</span><span class="fn"><b>{n}</b>{loc("Footage SSD", p)}</span>'
+                      f'<span class="csz"><b>{gb(v)}</b><small>{c}</small></span><span class="ib ghostx">{icon("x")}</span></div>' for n, p, v, c in SRC)
+        left = (f'<div class="card pane"><div class="phead"><b>From</b><span>3 items  ·  212.4 GB</span><span class="grow"></span><button class="quiet sm">{icon("plus")}Add…</button></div>'
+                f'{src}<div class="drop">{icon("tray-arrow-down")}<span>Drop files or folders here</span></div></div>')
+        foot = foot.replace("1,204 files  ·  312 GB", "682 files  ·  212.4 GB").replace("Needs 624 GB", "Needs 424.8 GB")
     return (tool_head("Copy &amp; Verify", "Copy files to one or more drives and prove each copy with a checksum.", MODE(0)) +
-            f'<div class="split">{left}{right}</div>' + opts + foot)
+            (offload_banner() if banner else "") + f'<div class="split cmp">{left}{right}</div>' + opts + foot)
+
+# ---------- 1.7: Proxies, Test Drive ----------
+def proxies_state():
+    """ProxiesView (ToolPanes.swift): drop card + 330 px settings card, then the running job (ProxyJobPanel) and its clip rows."""
+    def menu(v): return f'<button class="quiet mn">{v}{icon("caret-up-down","cd")}</button>'
+    drop = (f'<div class="card pane pxd"><div class="phead"><b>Clips</b></div>'
+            f'<div class="drop">{icon("film-strip")}<span>Drop folders of clips here,</span><small>or click Choose Folders.</small></div></div>')
+    sets = ('<div class="card pxs"><div class="pxt">' + icon("sliders-horizontal") + 'Settings</div>'
+            f'<div class="pxr"><span>Size</span>{menu("Half size")}</div><div class="pxr"><span>Codec</span>{menu("ProRes 422 Proxy")}</div>'
+            f'<div class="xo">{cbx(True)}<span>Also make them after every verified copy</span></div>'
+            '<div class="xn">Each proxy is saved as Proxy/&lt;clip name&gt;.mov beside its clip, with the same timecode, length and sound. '
+            'Camera raw (BRAW, R3D, ARRIRAW) is skipped; Resolve plays it as it is.</div></div>')
+    job = ('<div class="card pxj"><div class="pjh"><b>Proxies for A-Cam</b><span class="grow"></span>'
+           f'<button class="quiet red">{icon("stop")}Stop</button></div>'
+           '<div class="pjd">ProRes 422 Proxy, half size</div>'
+           '<div class="pjc">Clip 9 of 24: A007_C009_1107KT.MP4</div><div class="meter pjm"><i style="width:62%;background:#40D9FF"></i></div>'
+           '<div class="pjd sm">All clips 37%  ·  about 6 min left</div><div class="meter pjm"><i style="width:37%;background:#59E699"></i></div>'
+           '<div class="xn">Resolve links a proxy when it sits in a Proxy folder beside the clip with the same name, timecode and length. '
+           'If a clip shows no proxy, right-click it in the Media Pool, choose Link Proxy Media, and pick its Proxy folder.</div></div>')
+    R = [("A007_C008_1107KT.MP4", "1920×1080 ProRes 422 Proxy", "check-circle", "#59E699"),
+         ("A007_C007_1107KT.MP4", "1920×1080 ProRes 422 Proxy", "check-circle", "#59E699"),
+         ("A007_C006_1107KT.MP4", "1920×1080 ProRes 422 Proxy", "check-circle", "#59E699"),
+         ("A007_C005_1107KT.MP4", "already had a proxy", "check-circle", "rgba(255,255,255,.55)"),
+         ("B001_C002_1107KT.braw", "Resolve reads these natively; no proxy made", "film-strip", "#40D9FF"),
+         ("A007_C004_1107KT.MP4", "1920×1080 ProRes 422 Proxy", "check-circle", "#59E699"),
+         ("A007_C003_1107KT.MP4", "1920×1080 ProRes 422 Proxy", "check-circle", "#59E699")]
+    rows = "".join(f'<div class="pxrow"><span class="ks" style="color:{c}">{icon(ic)}</span><div class="ln2"><b>{n}</b><small>{note}</small></div></div>' for n, note, ic, c in R)
+    return (tool_head("Proxies", "Small edit copies of your clips that DaVinci Resolve links on import.",
+                      f'<button class="glow sm">{icon("folder-plus")}Choose Folders…</button>') +
+            f'<div class="pxtop">{drop}{sets}</div>{job}<div class="card list pxl">{rows}</div>')
+
+TD = [("Macintosh HD", "hard-drive", "Last tested Nov 18: 2,904 MB/s write."), ("Footage SSD", "usb", "Last tested Nov 21: 912 MB/s write."),
+      ("Archive 8TB", "hard-drives", "Last tested Nov 12: 201 MB/s write."), ("Studio NAS", "network", "Last tested Nov 14: 108 MB/s write."),
+      ("Client Deliveries", "usb", "External  ·  not tested yet")]
+
+def test_drive_state():
+    """TestDriveView (ToolPanes.swift): every drive with its last result and a Test button."""
+    rows = "".join(f'<div class="tdr"><span class="tdi">{icon(ic)}</span><div class="ln2"><b>{n}</b><small>{line}</small></div><span class="grow"></span>'
+                   f'<button class="quiet cy">{icon("gauge")}Test</button></div>' for n, ic, line in TD)
+    return (tool_head("Test Drive", "How fast each drive reads and writes, which codecs it can keep up with, and its health.") +
+            f'<div class="card tdl">{rows}</div>')
+
+def drive_sheet(scrolled=False):
+    """DriveCheckSheet (DriveCheckViews.swift), 640×720, over the Test Drive page: Speed, What it can handle, Health."""
+    vals = [0, 120, 188, 196, 201, 192, 199, 203, 190, 197, 205, 194, 198, 200, 189, 196, 202, 195, 199, 196]
+    speed = ('<div class="card sc"><div class="sch"><b>Speed</b><span class="grow"></span>' + seg(["1 GB", "4 GB", "10 GB"], 1, "sz") + '</div>'
+             '<div class="sv">Writes 196 MB/s, reads 214 MB/s. Fast enough to edit UHD ProRes 4444, and to offload a 256 GB card in about 22 minutes.</div>'
+             + spark(vals, w=554, h=70, vmax=240) +
+             f'<div class="stats4">{stat("Write", "196 MB/s", "4 GB file")}{stat("Read", "214 MB/s", "same file")}'
+             f'{stat("Small files", "182/s", "written, 64 KB each")}{stat("Small files", "406/s", "read")}</div>'
+             '<div class="sn">Small files: 182 a second written, 406 read. Photos, sound and sidecar files will copy much slower than video clips here.</div>'
+             f'<div class="sgo"><button class="glow sm">{icon("gauge")}Test Again</button></div></div>')
+    C = [("ProRes 422 Proxy, UHD 24p", "145 Mb/s", 18), ("H.264 or HEVC from a camera", "100–200 Mb/s", 25), ("BRAW 8:1, 4K 24p", "about 25 MB/s", 25),
+         ("ProRes 422 HQ, 1080p 30", "220 Mb/s", 28), ("BRAW 5:1, 4K 24p", "about 40 MB/s", 40), ("ProRes 4444, 1080p 30", "330 Mb/s", 41),
+         ("ProRes 422 LT, UHD 30p", "409 Mb/s", 51), ("ProRes 422, UHD 24p", "471 Mb/s", 59), ("BRAW 8:1, 6K 24p", "about 60 MB/s", 60),
+         ("BRAW 3:1, 4K 24p", "about 67 MB/s", 67), ("ProRes 422, UHD 30p", "589 Mb/s", 74), ("All-Intra H.264, 4K 60p", "about 600 Mb/s", 75),
+         ("ProRes 422 HQ, UHD 24p", "707 Mb/s", 88), ("BRAW 5:1, 6K 24p", "about 97 MB/s", 97), ("ProRes 422 HQ, UHD 30p", "884 Mb/s", 111),
+         ("ProRes 4444, UHD 24p", "1,061 Mb/s", 133), ("BRAW 3:1, 6K 24p", "about 161 MB/s", 161), ("ProRes 4444, UHD 30p", "1,326 Mb/s", 166),
+         ("ARRIRAW 3.4K, 24p", "about 270 MB/s", 270), ("ARRIRAW 4.5K LF, 24p", "about 500 MB/s", 500)]
+    def mk(ok): return f'<span class="mk {"y" if ok else "n"}">{icon("check-circle" if ok else "x-circle")}</span>'
+    crow = "".join(f'<div class="cdr"><span>{n}</span><small>{d}</small>{mk(214 >= m * 1.25)}{mk(196 >= m * 1.25)}</div>' for n, d, m in C)
+    codecs = ('<div class="card sc"><div class="sch"><b>What it can handle</b><span class="grow"></span><small>Playback uses the read speed, recording and offloads the write speed.</small></div>'
+              '<div class="cdr hd"><span>Format</span><small>Data rate</small><em>Playback</em><em>Recording</em></div>' + crow + '</div>')
+    F = [("Drive", "External HDD 8TB"), ("Connection", "USB, a USB hard drive"), ("Type", "Spinning hard drive"), ("Format", "Mac OS Extended"),
+         ("Free space", "548.1 GB of 8 TB"), ("Encrypted", "No"), ("Block size", "4 KB"), ("Disk", "disk6")]
+    health = ('<div class="card sc"><div class="sch"><b>Health</b></div>'
+              f'<div class="hl">{icon("info")}<b>This drive doesn\'t report health over USB. That\'s normal for most USB enclosures.</b></div>'
+              + "".join(f'<div class="fact"><span>{k}</span><b>{v}</b></div>' for k, v in F) +
+              '<div class="sn">Mac OS Extended: journaled and dependable, a good pick for hard drives.</div></div>')
+    head = (f'<div class="shd"><span class="sti">{icon("hard-drives")}</span><div class="ln2"><b>Archive 8TB</b><small>Speed and health  ·  External  ·  Mac OS Extended</small></div></div>')
+    foot = (f'<div class="sft">{icon("clock")}<span>Tested before on Nov 12: 201 MB/s write.</span><span class="grow"></span><button class="quiet">Done</button></div>')
+    return (f'<div class="sheetwrap"><div class="sheet">{head}<div class="sbody{" end" if scrolled else ""}"><div class="sin">{speed}{codecs}{health}</div></div>{foot}</div></div>')
+
 
 def smooth(pts):
     """Catmull-Rom through pts, as cubic beziers."""
@@ -629,11 +731,16 @@ STATES = {
     "search": (search_state, "Disk Map", None, dict(sel="Search", query="lakeshore")),
     "duplicates": (dup_state, "Duplicates", None, None),
     "copy-setup": (copy_setup_state, "Copy & Verify", None, None),
+    "copy-card": (lambda: copy_setup_state(True), "Copy & Verify", None, None),
     "copy-running": (copy_running_state, "Copy & Verify", {"Copy & Verify": .41}, None),
     "copy-pace": (lambda: copy_running_state(True), "Copy & Verify", {"Copy & Verify": .41}, None),
     "queue": (queue_state, "Copy & Verify", {"Copy & Verify": .45, "Integrity": .38}, None),
     "copy-done": (copy_done_state, "Copy & Verify", None, None),
     "check-copy": (check_copy_state, "Copy & Verify", None, None),
+    "proxies": (proxies_state, "Proxies", None, None),
+    "test-drive": (test_drive_state, "Test Drive", None, None),
+    "drive-test": (lambda: test_drive_state() + drive_sheet(), "Test Drive", None, None),
+    "drive-health": (lambda: test_drive_state() + drive_sheet(True), "Test Drive", None, None),
 }
 
 CSS = open(os.path.join(HERE, "interface.css")).read() + RAIL.CSS

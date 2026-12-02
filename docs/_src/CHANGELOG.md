@@ -5,3 +5,4 @@
 - 2026-12-02: Integrity, Repair and Queue sections with new videos and stills; every clip and still re-drawn with the icon rail; FAQ, comparison table, JSON-LD and llms.txt updated for 1.6.
 - 2026-12-02: all nine clips re-rendered with the grouped rail; Integrity and Queue clips added.
 - 2026-12-02: Check a Copy moved to the first feature section.
+- 2026-12-02: Version 1.7. Offload, Proxies and Test Drive sections with new stills; rail with Proxies and Test Drive in every still re-shot from the design; lede, Drives copy, two compare rows, four FAQ entries, JSON-LD (featureList, FAQPage, softwareVersion), llms.txt and sitemap date updated. Hero, copy, duplicates, scan, integrity and queue clips (and the launch cut) re-rendered with the new rail; posters re-made.

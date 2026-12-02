@@ -4,13 +4,16 @@
 method: realistic fidelity, one row component per list, fixed column tracks, one icon family).
 
 - Regenerate: `python3 build.py` (reads `interface.css`, inlines `icons/`, which are Phosphor fill glyphs, MIT).
-- View one state: `interface.html?s=map` (also `hidden`, `tree`, `types`, `largest`, `scanning`, `idle`, `search`, `duplicates`, `copy-setup`, `copy-running`, `copy-pace`, `queue`, `copy-done`, `check-copy`).
+- View one state: `interface.html?s=map` (also `hidden`, `tree`, `types`, `largest`, `scanning`, `idle`, `search`, `duplicates`, `copy-setup`, `copy-running`, `copy-pace`, `queue`, `copy-done`, `check-copy`; 1.7: `copy-card`, `proxies`, `test-drive`, `drive-test`, `drive-health`).
 - `shots/` holds 2x renders of each state at the default 1200×780 window. Re-render: `NODE_PATH=$(npm root -g) node shoot.js` (Playwright).
 - `build.py` loads the app icon from `../Resources/icon_preview.png` (git-ignored; run `Resources/make_icon.py` or copy it in).
 
 In the app the glyphs are SF Symbols; Inter stands in here for SF Pro.
 
 Decisions the app follows:
+- Rail (1.7): File tools now holds Copy & Verify, Proxies (film-slate glyph), Integrity and Test Drive (gauge glyph), in that order,
+  as TopTabs draws it. Duplicates, the sub-item, is stacked like the main items: 26 px tile, 10.5/600 label under it, joined to Disk Map by
+  an 8 px line. The window is still 780 high; the six items end well above the bottom.
 - Window (1.6): the rail (`rail.py`, shared with `integrity/build.py`) at the far left, 104 px, background black 30%, 1 px hairline,
   content from 46 px. Two groups labelled STORAGE and FILE TOOLS (9.5/600, white 35%, 14 px inset, 14 px apart): Disk Map with its
   sub-item Duplicates (24 px tile, 10.5/600 label to its right, joined by a 1 px white 15% line), then Copy & Verify and Integrity.
@@ -94,3 +97,25 @@ Text greys are white at 55% (secondary), 45% (paths), 35% (placeholders). Smalle
 Sample data: the copy is 6 folders (1,204 files, 312 GB) from Footage SSD to Archive 8TB and Studio NAS. "11 Lakeshore Wedding" is 682 files and 212.4 GB wherever it appears.
 
 Not checked here: motion (the mock is static), light mode (the app is dark only), widths below 960 px.
+
+## 1.7: copy form extras, offload banner, Proxies, Test Drive
+
+- Copy form (`copy-setup`): under the five option cells, a hairline, then the rows from ProxyOptionRow and CopyExtraOptions:
+  checkbox (14 px, radius 4, cyan when on) "Make proxies for DaVinci Resolve" with the size and codec menus and a quiet "Make Proxies…" at the
+  right; an 11.5 secondary caption "Saved in a Proxy folder beside each clip. Resolve links them on import."; checkbox "Add an offload report
+  (PDF) in each destination"; "More options · names start with A001_" (disclosure, collapsed, secondary). Source rows are 3 px tighter
+  vertically and the drop zone 54 px minimum so six sources still fit. Header: a quiet "Presets" menu (sim-card glyph) left of the tabs.
+- Offload banner (`copy-card`): under the header, radius 12, cyan 8% fill, 1 px cyan 22% ring, 10/14 padding: card glyph, "Sony card A007
+  plugged in. Offload with ‘Shoot day’?" 12.5/600 over "To Footage SSD and Studio NAS as A007, ejected once verified." 11.5 secondary;
+  "Not now" quiet and "Offload" cyan quiet at the right. Amber instead of cyan when there is a problem.
+- Proxies (`proxies`): ToolHeader with the gradient "Choose Folders…". A "Clips" drop card beside a 330 px Settings card (Size, Codec,
+  "Also make them after every verified copy", the Proxy/<clip name>.mov caption). Then the job card (title 20/700, Stop, detail line, clip
+  line 13/600, 5 px cyan clip bar, "All clips 37% · about 6 min left", 5 px green overall bar, the Link Proxy Media hint), then one row per clip
+  (state glyph; name 12.5/500 over the note 10.5 tertiary). The rail shows no ring for Proxies: the app has no fraction for it, only a spinner.
+- Test Drive (`test-drive`): one card, one row per drive (26 px glyph, name 13/600 over the last-result line 11.5, cyan quiet "Test").
+- Test sheet (`drive-test`, `drive-health` is the same sheet scrolled to the end): 640×720 over the window (black 38% scrim), 22 px padding.
+  Head: 38 px gradient tile, name 20/700, "Speed and health · External · Mac OS Extended". Speed card: 1/4/10 GB switch, the verdict sentence
+  15/600, a 70 px graph, four cells (Write, Read, Small files written, Small files read), the small-files sentence, "Test Again". "What it can
+  handle": one row per format with its data rate and a green check or amber cross for Playback (read speed) and Recording (write speed),
+  each needing 1.25× the format's rate. Health: one sentence with its glyph, fact rows, the format note. Footer: the previous test and "Done".
+  Sample: Archive 8TB, a USB hard drive, 196 MB/s write and 214 MB/s read.

@@ -1,9 +1,11 @@
 """The left rail, shared by build.py and integrity/build.py.
-104 px wide. Two groups: Storage (Disk Map, with Duplicates as its sub-item) and File Tools (Copy & Verify, Integrity).
+104 px wide. Two groups: Storage (Disk Map, with Duplicates as its sub-item) and File tools (Copy & Verify, Proxies, Integrity,
+Test Drive; 1.7). The sub-item is stacked like the main items (26 px tile, label under it), as TopTabs draws it.
 Selected item: gradient icon tile and a white 9% plate on the whole button. Busy item: a 2.5 px cyan ring around its tile and
 its percent on a second line under the label."""
 
-ITEMS = {"Disk Map": "chart-pie-slice", "Duplicates": "copy", "Copy & Verify": "tray-arrow-down", "Integrity": "shield-check"}
+ITEMS = {"Disk Map": "chart-pie-slice", "Duplicates": "copy", "Copy & Verify": "tray-arrow-down", "Proxies": "film-slate",
+         "Integrity": "shield-check", "Test Drive": "gauge"}
 
 
 def _ring(frac):
@@ -20,7 +22,7 @@ def _ring(frac):
 
 
 def rail(icon, sel, busy=None):
-    """sel: "Disk Map" | "Duplicates" | "Copy & Verify" | "Integrity". busy: {item: fraction}."""
+    """sel: any key of ITEMS. busy: {item: fraction}."""
     busy = busy or {}
 
     def main(n):
@@ -36,7 +38,7 @@ def rail(icon, sel, busy=None):
            f'<span class="rsl">Duplicates</span></div>')
     return ('<nav class="rail"><div class="lights"><b></b><b></b><b></b></div>'
             f'<div class="rgrp"><div class="rgl">Storage</div>{main("Disk Map")}{sub}</div>'
-            f'<div class="rgrp"><div class="rgl">File Tools</div>{main("Copy & Verify")}{main("Integrity")}</div></nav>')
+            f'<div class="rgrp"><div class="rgl">File tools</div>{main("Copy & Verify")}{main("Proxies")}{main("Integrity")}{main("Test Drive")}</div></nav>')
 
 
 CSS = """
@@ -55,9 +57,10 @@ CSS = """
 .rl{margin-top:6px;font-size:11px;font-weight:600;line-height:1.25;color:rgba(255,255,255,.7);white-space:nowrap}
 .rb.on .rl{color:#fff}
 .rpct{margin-top:1px;font-size:10px;font-weight:600;line-height:1.25;color:#40D9FF;font-variant-numeric:tabular-nums}
-.rsub{position:relative;align-self:stretch;display:flex;align-items:center;gap:5px;padding:4px 0 4px 13px;margin-top:0}
-.rjoin{position:absolute;left:24.5px;top:-8px;width:1px;height:12px;background:rgba(255,255,255,.15)}
-.rst{width:24px;height:24px;border-radius:8px;background:rgba(255,255,255,.08);display:grid;place-items:center;color:#fff;flex:none}
+.rsub{position:relative;width:84px;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px 0}
+.rsub.on{background:rgba(255,255,255,.09)}
+.rjoin{position:absolute;left:41.5px;top:-6px;width:1px;height:8px;background:rgba(255,255,255,.15)}
+.rst{width:26px;height:26px;border-radius:8px;background:rgba(255,255,255,.08);display:grid;place-items:center;color:#fff;flex:none}
 .rst .i{width:12px;height:12px}
 .rsl{font-size:10.5px;font-weight:600;color:rgba(255,255,255,.7);white-space:nowrap}
 .rsub.on .rsl{color:#fff}
