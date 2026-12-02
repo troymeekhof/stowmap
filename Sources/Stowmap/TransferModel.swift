@@ -40,6 +40,7 @@ struct QueueJob: Identifiable {
     var counted = true                   // part of the queue run in progress
     var options = TransferOptions()
     var devices: Set<String> = []        // the drives and links it uses; jobs that share none can run together
+    var after: UUID?                     // waits for this job to finish first (proxies wait for their copy)
 
     // Copy
     var sources: [TransferModel.SourceItem] = []
@@ -645,6 +646,8 @@ final class TransferModel: ObservableObject {
         var busyKinds = Set(queue.filter { $0.state == .running && $0.isExternal }.map(\.kind))
         var heldKinds = Set<QueueJob.Kind>()
         for i in queue.indices where queue[i].state == .waiting {
+            // Proxies wait in the queue for their copy; they hold nothing until it's done.
+            if let a = queue[i].after, queue.contains(where: { $0.id == a && !$0.isFinished }) { continue }
             let d = queue[i].devices
             let kind = queue[i].kind
             let kindFree = !queue[i].isExternal || (!busyKinds.contains(kind) && !heldKinds.contains(kind))
@@ -710,7 +713,7 @@ final class TransferModel: ObservableObject {
             if let done = self.queue.first(where: { $0.id == id }) { self.onJobFinished?(done) }
             self.refreshQueue()
             self.advance()
-            if state == .done { self.proxiesAfterCopy(id) }
+            self.settleProxies(after: id, state: state)
         }
         runs[id] = run
         DockProgress.set(queueFraction, for: "copy")
@@ -762,7 +765,7 @@ final class TransferModel: ObservableObject {
     /// Takes a job that hasn't started out of the queue, or clears a finished one from the list.
     func remove(_ id: UUID) {
         guard runs[id] == nil, external[id] == nil else { return }
-        queue.removeAll { $0.id == id }
+        queue.removeAll { $0.id == id || ($0.after == id && $0.state == .waiting) }
         if inspectID == id { inspectID = nil }
         advance()
     }
@@ -808,12 +811,53 @@ final class TransferModel: ObservableObject {
     }
 
     /// Lines up proxies for DaVinci Resolve for every video clip under the roots (see Proxies.swift).
-    func enqueueProxies(roots: [String], settings: ProxySettings, title: String) {
-        guard !roots.isEmpty else { return }
+    private func registerProxyRunner() {
         if runners[.proxies] == nil {
             ProxyJobs.shared.queue = self
             runners[.proxies] = ProxyJobs.shared.runner
         }
+    }
+
+    /// Lines up the proxies a copy asked for right away, so they show in the queue from the start.
+    /// The job waits until the copy is verified; `settleProxies` then lets it run or marks it skipped.
+    private func queueProxies(after copy: QueueJob) {
+        guard copy.kind == .copy, copy.options.proxies.enabled, let dest = copy.dests.first else { return }
+        registerProxyRunner()
+        let names = copy.sources.map(\.name)
+        var job = QueueJob(kind: .proxies, title: names.count == 1 ? "Proxies for \(names[0])" : "Proxies for \(names.count) items",
+                           detail: "\(copy.options.proxies.summary)  ·  after the copy is verified")
+        // The engine lays a source "A" out as "<destination>/A/…" (a single file as "<destination>/A").
+        job.roots = copy.sources.map { TransferEngine.join(dest.path, $0.name) }
+        job.dests = [dest]                   // holds the destination's drive, like the copy did
+        job.options.proxies = copy.options.proxies
+        job.after = copy.id
+        enqueue(job)
+    }
+
+    /// When a copy ends: its waiting proxy job runs if every file verified, otherwise it's marked skipped.
+    private func settleProxies(after id: UUID, state: QueueJob.State) {
+        guard let i = queue.firstIndex(where: { $0.after == id && $0.kind == .proxies && $0.state == .waiting }) else {
+            if state == .done { proxiesAfterCopy(id) }
+            return
+        }
+        guard state == .done else {
+            queue[i].state = .stopped
+            queue[i].summary = state == .stopped ? "Skipped: the copy was stopped" : "Skipped: not every file verified"
+            return
+        }
+        let roots = queue[i].roots.filter { FileManager.default.fileExists(atPath: $0) }
+        guard !roots.isEmpty else {
+            queue[i].state = .stopped
+            queue[i].summary = "Skipped: nothing to make proxies from"
+            return
+        }
+        queue[i].roots = roots
+        queue[i].after = nil
+    }
+
+    func enqueueProxies(roots: [String], settings: ProxySettings, title: String) {
+        guard !roots.isEmpty else { return }
+        registerProxyRunner()
         var job = QueueJob(kind: .proxies, title: title, detail: "\(settings.summary)  ·  Proxy folder beside each clip")
         job.roots = roots
         job.options.proxies = settings
@@ -982,6 +1026,7 @@ final class TransferModel: ObservableObject {
         conflict = .skip
         namePrefix = ""
         enqueue(job)
+        queueProxies(after: job)
     }
 
     /// The copy settings as the form has them now (saved into presets).
@@ -1025,6 +1070,7 @@ final class TransferModel: ObservableObject {
         job.destNames = items.map { $0.volumeName.isEmpty ? $0.name : "\($0.volumeName) · \($0.name)" }
         job.bytes = bytes
         enqueue(job)
+        queueProxies(after: job)
         return job.id
     }
 

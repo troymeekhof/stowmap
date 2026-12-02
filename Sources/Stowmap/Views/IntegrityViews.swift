@@ -60,8 +60,18 @@ struct IntegrityView: View {
             Button { integrity.stop() } label: { Label("Stop", systemImage: "stop.fill") }
                 .buttonStyle(QuietButtonStyle(tint: Theme.bad))
         case .done:
-            Button { integrity.exportReport() } label: { Label("Export Report", systemImage: "square.and.arrow.up") }
-                .buttonStyle(QuietButtonStyle())
+            if let first = integrity.reportPaths.first {
+                Button { Finder.reveal(first) } label: { Label("Show Report", systemImage: "doc.richtext") }
+                    .buttonStyle(QuietButtonStyle(tint: Theme.cyan))
+                    .help(integrity.reportPaths.joined(separator: "\n"))
+            } else if integrity.writingReport {
+                Label("Writing report…", systemImage: "doc.richtext").font(.system(size: 12)).foregroundStyle(Theme.textSecondary)
+            }
+            Menu {
+                Button("Save PDF Report…") { integrity.saveReport() }
+                Button("Export CSV…") { integrity.exportReport() }
+            } label: { Label("Export", systemImage: "square.and.arrow.up") }
+                .menuStyle(.borderlessButton).fixedSize()
             Button { integrity.reset() } label: { Label("Change Folders", systemImage: "folder") }
                 .buttonStyle(QuietButtonStyle())
             Button { integrity.start() } label: { Label("Check Again", systemImage: "checkmark.shield.fill") }
@@ -110,6 +120,14 @@ private struct IntegritySetup: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Also decode every video frame").font(.system(size: 12.5, weight: .semibold))
                             Text("Plays each clip through macOS's own decoders, as an editing app would. Much slower; uses the processor.")
+                                .font(.system(size: 11.5)).foregroundStyle(Theme.textSecondary)
+                        }
+                    }
+                    .toggleStyle(.checkbox)
+                    Toggle(isOn: $integrity.report) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Save a report (PDF) when the check finishes").font(.system(size: 12.5, weight: .semibold))
+                            Text("What each file showed, with the footage details and a contact sheet. Saved in the checked folder, or in Documents › Stowmap Reports for camera cards and read-only drives.")
                                 .font(.system(size: 11.5)).foregroundStyle(Theme.textSecondary)
                         }
                     }

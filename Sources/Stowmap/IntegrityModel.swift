@@ -13,6 +13,14 @@ final class IntegrityModel: ObservableObject {
     @Published var decode = UserDefaults.standard.bool(forKey: "integrityDecode") {
         didSet { UserDefaults.standard.set(decode, forKey: "integrityDecode") }
     }
+    /// A PDF report saved when a check finishes (on unless turned off).
+    @Published var report = UserDefaults.standard.object(forKey: "integrityReport") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(report, forKey: "integrityReport") }
+    }
+    @Published private(set) var reportPaths: [String] = []
+    @Published private(set) var writingReport = false
+    private var reportWanted = false
+    private var checkedDecode = false
 
     @Published private(set) var phase: Phase = .setup
     @Published private(set) var snap = IntegrityScan.Snapshot()
@@ -137,6 +145,9 @@ final class IntegrityModel: ObservableObject {
         self.roots = roots
         self.backups = backups
         jobID = job
+        checkedDecode = decode
+        reportPaths = []
+        reportWanted = false
         let s = IntegrityScan(options: CheckOptions(decode: decode))
         scan = s
         items = []
@@ -301,7 +312,55 @@ final class IntegrityModel: ObservableObject {
         }
         filter = problems.isEmpty ? .all : .problems
         NSSound(named: problems.isEmpty ? "Glass" : "Basso")?.play()
-        if !problems.isEmpty { huntCopies() }
+        reportWanted = report && snap.phase != .stopped && !items.isEmpty
+        // With problems, the report waits for the search for clean copies so it can name them.
+        if problems.isEmpty { writeReport() } else { huntCopies() }
+    }
+
+    // MARK: PDF report
+
+    private var reportInput: IntegrityReport.Input {
+        IntegrityReport.Input(roots: roots, items: items, started: snap.started, finished: snap.finished ?? Date(),
+                              decode: checkedDecode, stopped: snap.phase == .stopped)
+    }
+
+    /// Saves the PDF report in each checked folder (or Documents/Stowmap Reports), once per check.
+    private func writeReport() {
+        guard reportWanted else { return }
+        reportWanted = false
+        writingReport = true
+        let input = reportInput
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let paths = IntegrityReport.make(input)
+            Task { @MainActor in
+                guard let self else { return }
+                self.writingReport = false
+                self.reportPaths = paths
+                if self.message == nil, paths.isEmpty {
+                    self.message = "The report couldn't be saved. Use Save PDF Report to pick a place."
+                }
+            }
+        }
+    }
+
+    /// Save PDF Report…: the report as it stands now (including any restores), wherever you choose.
+    func saveReport() {
+        let input = reportInput
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = IntegrityReport.suggestedName(input)
+        panel.allowedContentTypes = [.pdf]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        writingReport = true
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let data = IntegrityReport.data(input)
+            let ok = (try? data?.write(to: url, options: .atomic)) != nil && data != nil
+            Task { @MainActor in
+                guard let self else { return }
+                self.writingReport = false
+                if ok { self.reportPaths = [url.path] + self.reportPaths.filter { $0 != url.path } }
+                else { self.message = "The report couldn't be saved there." }
+            }
+        }
     }
 
     // MARK: other copies
@@ -353,7 +412,10 @@ final class IntegrityModel: ObservableObject {
                 }
                 Task { @MainActor in self?.setItem(t.id) { $0.lookingForCopies = false } }
             }
-            Task { @MainActor in self?.hunting = false }
+            Task { @MainActor in
+                self?.hunting = false
+                self?.writeReport()
+            }
         }
     }
 
