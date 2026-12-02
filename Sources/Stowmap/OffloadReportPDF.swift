@@ -77,6 +77,16 @@ extension OffloadReport {
             return h
         }
 
+        /// The report title, never cut off: shrinks from 24 pt (to 16 pt at least) to fit two lines, then wraps
+        /// onto as many lines as it needs. Returns the height used.
+        @discardableResult
+        func title(_ s: String, x: CGFloat, y: CGFloat, w: CGFloat) -> CGFloat {
+            var size: CGFloat = 24
+            while size > 16 && width(s, NSFont.systemFont(ofSize: size, weight: .semibold)) > w * 2 - 20 { size -= 1 }
+            let font = NSFont.systemFont(ofSize: size, weight: .semibold)
+            return text(s, font, OffloadReport.Ink.text, x: x, y: y, w: w, lines: 6)
+        }
+
         func width(_ s: String, _ font: NSFont) -> CGFloat {
             ceil((s as NSString).size(withAttributes: [.font: font]).width)
         }
@@ -370,7 +380,7 @@ extension OffloadReport {
         page.text("Offload report", sys(9.5, .semibold), Ink.accentText, x: x0, y: y, w: cw / 2)
         page.text("Stowmap", sys(9.5, .semibold), Ink.muted, x: x0 + cw / 2, y: y, w: cw / 2, align: .right)
         y += 15
-        y += page.text(name, sys(24, .semibold), Ink.text, x: x0, y: y, w: cw) + 2
+        y += page.title(name, x: x0, y: y, w: cw) + 2
         var when = date.string(from: input.finished)
         if took > 0 { when += "  ·  took \(Fmt.duration(took))" }
         if took > 1 && s.copiedBytes > 0 { when += String(format: ", %.0f MB/s", Double(s.copiedBytes) / took / 1_000_000) }
@@ -381,9 +391,10 @@ extension OffloadReport {
         let goodCount = s.good
         let status: String
         if clean {
+            let all = goodCount == 1 ? "1 file" : "All \(plural(goodCount, "file", "files"))"
             status = verified
-                ? "All \(plural(goodCount, "file", "files")) verified on \(plural(n, "destination", "destinations"))."
-                : "All \(plural(goodCount, "file", "files")) copied to \(plural(n, "destination", "destinations")). Verification was off."
+                ? "\(all) verified on \(plural(n, "destination", "destinations"))."
+                : "\(all) copied to \(plural(n, "destination", "destinations")). Verification was off."
         } else if !s.problems.isEmpty {
             status = "\(plural(s.problems.count, "file needs", "files need")) attention. \(Fmt.count(goodCount)) \(verified ? "verified" : "copied")."
         } else {

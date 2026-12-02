@@ -210,7 +210,7 @@ enum IntegrityReport {
         page.text("Integrity report", sys(9.5, .semibold), Ink.accentText, x: x0, y: y, w: cw / 2)
         page.text("Stowmap", sys(9.5, .semibold), Ink.muted, x: x0 + cw / 2, y: y, w: cw / 2, align: .right)
         y += 15
-        y += page.text(name, sys(24, .semibold), Ink.text, x: x0, y: y, w: cw) + 2
+        y += page.title(name, x: x0, y: y, w: cw) + 2
         var when = date.string(from: input.finished)
         if took > 0 { when += "  ·  took \(Fmt.duration(took))" }
         if took > 1 && totalBytes > 0 { when += String(format: ", %.0f MB/s", Double(totalBytes) / took / 1_000_000) }
