@@ -36,7 +36,7 @@ Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Sc
   same device. The queue is a column beside the form; picking a job shows it in full. `DockProgress` draws
   the queue bar on the Dock icon. Listing uses `DirLister.bulk`, a level at a time in parallel.
 - Rail (`TopTabs`, MainViews.swift), 104 pt, two groups: Storage (Disk Map, with Duplicates under it) and File tools
-  (Copy & Verify, Integrity); larger tiles, names always shown, a progress ring around a busy tile.
+  (Copy & Verify, Proxies, Integrity, Test Drive; the last two new screens in Views/ToolPanes.swift); larger tiles, names always shown, a progress ring around a busy tile.
   The sidebar is drives only. Duplicates has a tick box per scanned drive (`dupExcluded`).
 - Integrity (Integrity.swift, IntegrityMedia.swift, IntegrityScan.swift, IntegrityModel.swift,
   Views/IntegrityViews.swift): checks every file under chosen folders. Order: checksum list (MHL 1.x,
@@ -56,7 +56,7 @@ Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Sc
   - Offload presets (Presets.swift, CardDetect.swift, OffloadAutomation.swift, Views/PresetViews.swift): JSON in
     Application Support/Stowmap/Presets.json; mount hook in AppModel; ejects only when the job is `.done`, verify
     isn't off, zero problems and no destination dropped out. Source folders that couldn't be listed are problems.
-  - Test Drive (DriveCheck.swift, Views/DriveCheckViews.swift): sidebar right-click / drive header; history in
+  - Test Drive (DriveCheck.swift, Views/DriveCheckViews.swift): rail screen, sidebar right-click, drive header; history in
     Application Support/Stowmap/DriveTests.json.
 - Pace.swift: what each drive/link should manage; quiet notes only when a job is well under that.
 - Network shares are listed with `getattrlistbulk` (DirLister.bulk), falling back to readdir + stat.
