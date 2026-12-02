@@ -24,6 +24,8 @@ struct CopyExtraOptions: View {
                     Spacer(minLength: 0)
                 }
                 .padding(.top, 6)
+                ContactSheetLookRow()
+                    .padding(.top, 2)
             } label: {
                 Text(moreTitle)
                     .font(.system(size: 12)).foregroundStyle(Theme.textSecondary)

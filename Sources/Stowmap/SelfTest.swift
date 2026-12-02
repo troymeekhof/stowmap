@@ -217,6 +217,10 @@ enum SelfTest {
         ProxyTests.run(base: base, check: check)
         // 16. The integrity report (PDF).
         IntegrityReportTests.run(base: base, check: check)
+        // 17. The look (log → Rec.709, .cube LUTs) used by contact sheets and dailies.
+        LookTests.run(base: base, check: check)
+        // 18. Dailies: H.264 review copies with the look and burn-ins.
+        DailiesTests.run(base: base, check: check)
 
         print(failures == 0 ? "SELF-TEST PASSED" : "SELF-TEST FAILED: \(failures)")
         return failures == 0 ? 0 : 1

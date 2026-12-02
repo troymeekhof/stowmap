@@ -19,7 +19,7 @@ See the Files table in README.md. Key types:
 - `ScanStore`: per-volume saved index in `~/Library/Application Support/Stowmap/Index` (JSON + lzfse,
   entries under ~1 MB rolled up).
 
-## Features (as of 1.8)
+## Features (as of 1.9)
 
 Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Scan All Drives, Leave Feedback.
 - Maps (Map / Tree / File Types / Largest Files), Collector → Trash, or confirmed permanent delete on
@@ -67,6 +67,22 @@ Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Sc
   - Queue: `QueueJob.after` makes a job wait for another (proxies wait for their copy and are queued with it,
     `queueProxies`/`settleProxies`); right-click menu (pause, stop, reorder, Change Settings… for waiting copies);
     `queueSecondsLeft()` lays waiting jobs behind the drives they share.
+- 1.9:
+  - Look (LookTransform.swift, Views/LookViews.swift): `LogCurve` (published inverse curves; each knows whether its
+    formula takes 10-bit code/1023 or video-range "IRE"), `Gamut` (published xy primaries, all D65; matrices built at
+    run time), Narkowicz ACES-fit tone map, sRGB encode, baked once per (curve, gamut, range) into a 33³ cube run by
+    CIColorCube in a colour-managed-off CIContext. Unsupported curves (D-Log, D-Log M, N-Log, BMD Film Gen 1–4) stay
+    flat and are named. `CubeFile` parses .cube (1D/3D, DOMAIN_*, sizes > 64 resampled). Contact-sheet look is
+    `LookSetting.contactSheet` (UserDefaults `contactSheetLook`), applied in `OffloadReport.analyze` after the Sony
+    XML is read; `Clip.look` feeds `LookTransform.reportLine` under both contact sheets. Never applied to proxies.
+  - Dailies (Dailies.swift, DailiesQueue.swift, Views/DailiesViews.swift): external queue kind `.dailies`, settings in
+    `TransferModel.dailies` (UserDefaults `dailiesSettings`, not in TransferOptions so presets stay decodable);
+    `queueDailies(after:)` / `settleDailies` like proxies (form copies only, not presets). H.264 ≤ 1920 wide, AAC
+    stereo from the first audio track, burn-ins via CoreText boxes composited in CoreImage. `<folder>/<clip>.mp4`,
+    hidden temp name, " 2" on clashes. `CloudFolders` lists ~/Library/CloudStorage + iCloud Drive (no network).
+    UI: segmented Proxies / Dailies on the rail's Proxies screen ("Proxies & Dailies").
+  - Queue fix: a finished copy now settles its waiting proxies/dailies before `advance()` (before, advance could start
+    them first, even after a failed copy, and a duplicate proxies job was queued).
 - Pace.swift: what each drive/link should manage; quiet notes only when a job is well under that.
 - Network shares are listed with `getattrlistbulk` (DirLister.bulk), falling back to readdir + stat.
 - `design/` is the visual source of truth (stageshow-ui mocks; see design/README.md).

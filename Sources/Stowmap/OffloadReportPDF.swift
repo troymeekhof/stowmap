@@ -579,7 +579,8 @@ extension OffloadReport {
             let cellW = (cw - gap * CGFloat(cols - 1)) / CGFloat(cols)
             let imgH = (cellW * 9 / 16).rounded()
             let cellH = imgH + 26
-            let room = footerTop - 12 - y - 16 - tableReserve
+            let lookExtra: CGFloat = LookTransform.reportLine(thumbs.map(\.look)) == nil ? 0 : 9
+            let room = footerTop - 12 - y - 16 - lookExtra - tableReserve
             let fitRows = max(0, Int(room / (cellH + 6)))
             let needRows = (thumbs.count + cols - 1) / cols
             let useRows = min(fitRows, needRows)
@@ -590,6 +591,11 @@ extension OffloadReport {
                               sys(8), Ink.muted, x: x0 + cw / 2, y: y, w: cw / 2, align: .right)
                 }
                 y += 14
+                // The look the thumbnails were shown with ("Log clips shown with a Rec.709 look"); none for as shot.
+                if let look = LookTransform.reportLine(thumbs.map(\.look)) {
+                    page.text(look, sys(7.5), Ink.muted, x: x0, y: y - 3, w: cw)
+                    y += 9
+                }
                 for (k, c) in thumbs.prefix(useRows * cols).enumerated() {
                     let col = k % cols, row = k / cols
                     let tx = x0 + CGFloat(col) * (cellW + gap)
