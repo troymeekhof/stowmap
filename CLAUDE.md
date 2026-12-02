@@ -19,7 +19,7 @@ See the Files table in README.md. Key types:
 - `ScanStore`: per-volume saved index in `~/Library/Application Support/Stowmap/Index` (JSON + lzfse,
   entries under ~1 MB rolled up).
 
-## Features (as of 1.7)
+## Features (as of 1.8)
 
 Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Scan All Drives, Leave Feedback.
 - Maps (Map / Tree / File Types / Largest Files), Collector → Trash, or confirmed permanent delete on
@@ -58,6 +58,15 @@ Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Sc
     isn't off, zero problems and no destination dropped out. Source folders that couldn't be listed are problems.
   - Test Drive (DriveCheck.swift, Views/DriveCheckViews.swift): rail screen, sidebar right-click, drive header; history in
     Application Support/Stowmap/DriveTests.json.
+- 1.8:
+  - Integrity report (IntegrityReport.swift; reuses OffloadReport.Canvas/Ink/analyzeAll/formatCell): `IntegrityModel.report`
+    (default on). Written once per check: right away when clean, after the copy hunt when there are problems. Saved in
+    each checked folder; camera cards / read-only / unwritable → ~/Documents/Stowmap Reports. Save PDF Report… re-renders.
+  - Colour in reports (`OffloadReport.ColorInfo`): primaries, transfer/log, gamut, matrix, range, chroma from format
+    description, avcC/hvcC, metadata keys and Sony M01.XML (overrides stream tags). Never guessed from names.
+  - Queue: `QueueJob.after` makes a job wait for another (proxies wait for their copy and are queued with it,
+    `queueProxies`/`settleProxies`); right-click menu (pause, stop, reorder, Change Settings… for waiting copies);
+    `queueSecondsLeft()` lays waiting jobs behind the drives they share.
 - Pace.swift: what each drive/link should manage; quiet notes only when a job is well under that.
 - Network shares are listed with `getattrlistbulk` (DirLister.bulk), falling back to readdir + stat.
 - `design/` is the visual source of truth (stageshow-ui mocks; see design/README.md).
