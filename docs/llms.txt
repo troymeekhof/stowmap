@@ -4,7 +4,7 @@
 
 ## Canonical facts
 - Name: Stowmap. Category: disk space analyzer for Mac / storage utility, with a duplicate finder and a verified file copier. Built with SwiftUI.
-- Current version: 1.7.
+- Current version: 1.8.
 - Price: free. No account. Updates itself.
 - Requires: macOS 13 or later. Runs on Apple Silicon and Intel.
 - Download: https://github.com/troymeekhof/stowmap/releases/latest/download/Stowmap.dmg
