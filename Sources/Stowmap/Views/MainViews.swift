@@ -29,6 +29,10 @@ struct ContentView: View {
                     CopyView().transition(.opacity)
                 case .integrity:
                     IntegrityView().transition(.opacity)
+                case .proxies:
+                    ProxiesView().transition(.opacity)
+                case .driveTest:
+                    TestDriveView().transition(.opacity)
                 case .drive:
                     if let session = model.selected {
                         DetailView(session: session)
@@ -76,6 +80,7 @@ struct TopTabs: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var transfer: TransferModel
     @EnvironmentObject var integrity: IntegrityModel
+    @ObservedObject private var proxyJobs = ProxyJobs.shared
 
     /// Two groups: Storage (the disk map, with Duplicates under it) and File tools (Copy & Verify, Integrity).
     var body: some View {
@@ -89,9 +94,14 @@ struct TopTabs: View {
             item("Copy & Verify", "square.and.arrow.down.on.square.fill", selected: model.pane == .copy,
                  busy: transfer.copyBusy, fraction: transfer.copyBusy ? transfer.busyFraction : nil,
                  status: "Copy & Verify: " + copyStatus) { model.pane = .copy }
+            item("Proxies", "film.fill", selected: model.pane == .proxies,
+                 busy: proxyJobs.runningID != nil, fraction: nil,
+                 status: "Proxies for DaVinci Resolve") { model.pane = .proxies }
             item("Integrity", "checkmark.shield.fill", selected: model.pane == .integrity,
                  busy: integrity.isBusy, fraction: integrity.phase == .running ? integrity.fraction : nil,
                  status: "Integrity: " + integrity.statusLine) { model.pane = .integrity }
+            item("Test Drive", "speedometer", selected: model.pane == .driveTest,
+                 busy: false, fraction: nil, status: "Speed and health of any drive") { model.pane = .driveTest }
             Spacer(minLength: 0)
         }
         .padding(.top, 46)      // clear of the window's close, minimise and zoom buttons
