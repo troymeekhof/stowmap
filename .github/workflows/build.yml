@@ -17,7 +17,8 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    # Repo variable MAC_RUNNER=self-hosted builds on Troy's Mac; unset uses GitHub's Macs.
+    runs-on: ${{ vars.MAC_RUNNER == 'self-hosted' && fromJSON('["self-hosted","macOS"]') || 'macos-15' }}
     steps:
       - uses: actions/checkout@v4
       - name: Swift version

@@ -14,9 +14,9 @@ on:
         required: false
         default: "Bug fixes and improvements."
       runner:
-        description: "Mac runner image (use macos-14 if macos-15 is backed up)"
+        description: "auto = Troy's Mac when MAC_RUNNER=self-hosted, else macos-15; or name a GitHub image"
         required: false
-        default: "macos-15"
+        default: "auto"
 
 permissions:
   contents: write
@@ -26,7 +26,7 @@ concurrency:
 
 jobs:
   release:
-    runs-on: ${{ inputs.runner || 'macos-15' }}
+    runs-on: ${{ (inputs.runner != '' && inputs.runner != 'auto') && inputs.runner || (vars.MAC_RUNNER == 'self-hosted' && fromJSON('["self-hosted","macOS"]') || 'macos-15') }}
     env:
       VERSION: ${{ inputs.version }}
       NOTES: ${{ inputs.notes }}
