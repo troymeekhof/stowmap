@@ -347,6 +347,28 @@ mark{background:none;color:#40D9FF}
 .cnt b{font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums;align-self:end}
 .cnt span:last-child{font-size:11.5px;color:rgba(255,255,255,.6);align-self:start;white-space:nowrap}
 .chkl{padding:6px 8px 8px}
+.chkl .ctitle span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.chkl .ctitle{gap:12px}
+.rcard{padding:16px;display:flex;flex-direction:column;gap:12px;flex:none}
+.rhead{display:flex;align-items:center;gap:10px}
+.rwarn{width:20px;height:20px;color:#FFC74D;flex:none}
+.rtitle{font-size:17px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}
+.rbtn{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:none}
+.rbtn small{font-size:10.5px;color:rgba(255,255,255,.55);white-space:nowrap}
+.dir{display:grid;grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr);align-items:center;gap:10px}
+.dside{display:flex;align-items:flex-start;gap:8px;padding:10px;border-radius:10px;background:rgba(255,255,255,.05);min-width:0}
+.dsi{width:14px;height:14px;flex:none;margin:1px 2px 0}
+.dside.o .dsi,.dside.o small{color:rgba(255,255,255,.55)}
+.dside.c .dsi,.dside.c small{color:#40D9FF}
+.dst{display:flex;flex-direction:column;gap:3px;min-width:0}
+.dst small{font-size:9.5px;font-weight:600;line-height:1.3;white-space:nowrap}
+.dst b{font-size:12.5px;font-weight:600;line-height:1.3;white-space:pre;overflow:hidden;text-overflow:ellipsis}
+.dst span{font-size:10px;line-height:1.3;color:rgba(255,255,255,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.darr{width:14px;height:14px;color:#40D9FF}
+.rcnt{display:grid;grid-template-columns:minmax(0,.6fr) minmax(0,1.4fr) minmax(0,.6fr) minmax(0,1.4fr);gap:12px}
+.rcnt div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.rcnt b{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1;font-variant-numeric:tabular-nums}
+.rcnt span{font-size:11px;line-height:1.3;color:rgba(255,255,255,.55)}
 .krow{display:grid;grid-template-columns:14px 18px minmax(0,1fr) 110px 190px 64px 24px;align-items:center;gap:10px;padding:4px 10px;border-radius:8px;font-size:12px;flex:none}
 .ks .i{width:13px;height:13px}
 .kd{font-size:11.5px;font-weight:500;white-space:nowrap}

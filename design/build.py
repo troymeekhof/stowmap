@@ -801,34 +801,39 @@ def copy_done_state():
     return tool_head("Copy &amp; Verify", "Copy 6 items  ·  312 GB to Archive 8TB and Studio NAS  ·  finished at 2:30 PM", MODE(0)) + hero + f'<div class="split">{left}{right}</div>'
 
 def check_copy_state():
-    def well(label, d, p): return f'<div class="well"><small>{label}</small><div class="wl">{tile(d)}<div class="ln2"><b>{p.rsplit("/", 1)[1]}</b>{loc(d, p.rsplit("/", 1)[0])}</div></div></div>'
-    setup = ('<div class="card chk">' + well("Original", "Footage SSD", "/2026/11 Lakeshore Wedding") + f'<span class="arr">{icon("arrow-right")}</span>' +
-             well("Copy", "Studio NAS", "/Projects/2026/11 Lakeshore Wedding") +
-             f'<div class="well mode"><small>Full compares checksums</small>{seg(["Quick", "Full"], 1)}</div>'
-             f'<button class="quiet">{icon("arrow-clockwise")}Check Again</button></div>')
-    C = [("676", "Match", "check-circle", "#59E699"), ("4", "Missing from the copy", "minus-circle", "#FF6666"),
-         ("2", "Different", "not-equals", "#FFC74D"), ("3", "Only in the copy", "plus-circle", "#40D9FF")]
-    counters = '<div class="counters">' + "".join(f'<div class="card cnt"><span class="ci" style="color:{c}">{icon(ic)}</span><b>{n}</b><span>{l}</span></div>' for n, l, ic, c in C) + '</div>'
+    """CheckResultView: one result card (headline, Copy Missing button, CheckDirection strip, counters), then the list."""
+    O, C2 = "/Volumes/Footage SSD/2026/11 Lakeshore Wedding", "/Volumes/Studio NAS/Projects/2026/11 Lakeshore Wedding"
+    def side(role, ic, name, drive, path, cls):
+        return (f'<div class="dside {cls}">{icon(ic, "dsi")}<div class="dst"><small>{role}</small>'
+                f'<b>{name}  ·  {drive}</b><span>{html.escape(path)}</span></div></div>')
+    strip = ('<div class="dir">' + side("ORIGINAL · the source", "folder", "11 Lakeshore Wedding", "Footage SSD", O, "o") +
+             icon("arrow-right", "darr") + side("COPY · checked against the original", "hard-drive", "11 Lakeshore Wedding", "Studio NAS", C2, "c") + '</div>')
+    C = [("676", "Match", "#59E699"), ("4", "Missing from the copy (in the original only)", "#FF6666"),
+         ("2", "Different", "#FFC74D"), ("3", "Only in the copy (not in the original)", "#40D9FF")]
+    counters = '<div class="rcnt">' + "".join(f'<div><b style="color:{c}">{n}</b><span>{l}</span></div>' for n, l, c in C) + '</div>'
+    headrow = (f'<div class="rhead">{icon("warning", "rwarn")}<div class="rtitle">The copy is not complete.</div><span class="grow"></span>'
+               f'<div class="rbtn"><button class="glow sm">{icon("arrow-circle-right")}Copy 4 Missing Files into the Copy</button>'
+               '<small>From 11 Lakeshore Wedding → into 11 Lakeshore Wedding</small></div></div>')
+    result = f'<div class="card rcard">{headrow}{strip}{counters}</div>'
     def row(ic, col, n, p, detail, v, k="film-strip", tint="#8C5CFF"):
         return (f'<div class="krow"><span class="ks" style="color:{col}">{icon(ic)}</span><span class="ric" style="color:{tint}">{icon(k)}</span><span class="cn">{n}</span>'
                 f'<small class="fp">{p}</small><span class="kd" style="color:{col}">{detail}</span><span class="rs">{v}</span><span class="ib">{icon("magnifying-glass")}</span></div>')
     R, A, B = "#FF6666", "#FFC74D", "#40D9FF"
-    rows = ('<div class="ctitle"><span>Missing from the copy</span><em>4 files  ·  26.3 GB</em></div>' +
+    def sec(t, n, col, gap=True): return f'<div class="ctitle{" gap" if gap else ""}"><span style="color:{col}">{t}</span><em>{n}</em></div>'
+    rows = (sec("Missing from the copy  ·  in the original 11 Lakeshore Wedding only", "4 files  ·  26.3 GB", R, False) +
             row("minus-circle", R, "B001_C022_1107KT.braw", "B-Cam/Card 01", "Not on Studio NAS", "8.94 GB") +
             row("minus-circle", R, "B001_C023_1107KT.braw", "B-Cam/Card 01", "Not on Studio NAS", "7.61 GB") +
             row("minus-circle", R, "B001_C024_1107KT.braw", "B-Cam/Card 01", "Not on Studio NAS", "9.42 GB") +
             row("minus-circle", R, "Vows_Lav_02.wav", "Audio", "Not on Studio NAS", "318 MB", "music-notes", "#FF8CB3") +
-            '<div class="ctitle gap"><span>Different</span><em>2 files</em></div>' +
+            sec("Different", "2 files", A) +
             row("not-equals", A, "A003_C009_1107KT.braw", "A-Cam/Card 03", "Incomplete: 2.11 of 3.31 GB", "3.31 GB") +
             row("not-equals", A, "DJI_0412.MP4", "Drone", "Same size, checksum differs", "1.87 GB") +
-            '<div class="ctitle gap"><span>Only in the copy</span><em>3 files</em></div>' +
+            sec("Only in the copy 11 Lakeshore Wedding  ·  not in the original", "3 files", B) +
             row("plus-circle", B, "Lakeshore_Selects_v2.fcpxml", "Edit", "Not in the original", "412 KB", "code", "#59EBA6") +
             row("plus-circle", B, "Lakeshore_Selects_v1.fcpxml", "Edit", "Not in the original", "398 KB", "code", "#59EBA6") +
             row("plus-circle", B, "Notes for colour.pdf", "Edit", "Not in the original", "1.2 MB", "file-text", "#FFC74D"))
-    foot = (f'<div class="card coll">{icon("warning","tray")}<div class="ct"><small>Not complete yet</small><b>4 files are missing and 2 are different on Studio NAS</b></div>'
-            f'<span class="grow"></span><button class="glow sm">{icon("copy")}Copy the missing files</button></div>')
-    return (tool_head("Copy &amp; Verify", "Check 11 Lakeshore Wedding  ·  682 files in 3 min 12 s  ·  xxHash64", MODE(1)) + setup + counters +
-            f'<div class="card list tree chkl">{rows}</div>' + foot)
+    return (tool_head("Copy &amp; Verify", "Check 11 Lakeshore Wedding  ·  682 files", MODE(1)) + result +
+            f'<div class="card list tree chkl">{rows}</div>')
 
 SCAN_ALL = dict(scans={"Footage SSD": (.58, "Scanning 58%  ·  862K files"), "Archive 8TB": (.12, "Scanning 12%  ·  96K files"),
                        "Studio NAS": (None, "Scanning  ·  213 GB mapped"), "Macintosh HD": "wait", "Client Deliveries": "wait"},

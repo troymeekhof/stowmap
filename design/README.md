@@ -89,10 +89,17 @@ Text greys are white at 55% (secondary), 45% (paths), 35% (placeholders). Smalle
   - Pace note (`copy-pace`): one 12 px amber line with a 13 px warning glyph, no plate, between the hero card and the lanes; the slow lane's "Writing" line turns amber. Absent when the drive is at its usual speed. The numbers in that shot are only there to show the placement.
 - **Done** (`copy-done`). Same hero card and ring geometry with both tracks full and green; a 96 px green check in the centre. Right column: "All 1,204 files verified" 30/700, one 13 px sentence, three stat cells (Copied, Time, Average), then "Show in Finder", "Open Checksum List" (quiet) and "New Copy" (gradient). With problems the title reads "1,201 verified, 3 need attention" and the file list starts with those rows.
   Below: a 372 px card (Destinations, each with a green "Verified" pill; then the checksum lists with a reveal button) beside the file list (same rows without the folder track).
-- **Check a Copy** (`check-copy`). Setup card on one row: Original and Copy wells (label 11/500, 32 tile, folder name 12.5/600 over its location), an arrow between them, the Quick · Full switch under a one-line caption, then "Check Again" (the gradient "Start" before the first run).
-  Four counter cards in a row, 14 px apart, padding 14/16: 36 px tile with an 18 px glyph, number 26/700, label 11.5. Match green, Missing from the copy red, Different amber, Only in the copy cyan.
-  Result list in that order of sections (Match is not listed). Row tracks `14 state · 18 icon · 1fr name · 110 folder · 190 reason · 64 size · 24 reveal`; the reason takes the section colour ("Not on Studio NAS", "Incomplete: 2.11 of 3.31 GB", "Same size, checksum differs", "Not in the original").
-  Bottom bar (collector component): amber warning glyph, "4 files are missing and 2 are different on Studio NAS", gradient "Copy the missing files".
+- **Check a Copy** (`check-copy`, the result as CheckResultView draws it). Header sub line "Check 11 Lakeshore Wedding  ·  682 files".
+  Result card (padding 16, 12 px between rows): amber warning glyph 20 + "The copy is not complete." 17/700; at the right the glow
+  "Copy 4 Missing Files into the Copy" (arrow-circle-right) over "From 11 Lakeshore Wedding → into 11 Lakeshore Wedding" 10.5 secondary.
+  Then CheckDirection: two equal boxes (white 5%, radius 10, padding 10) with a 14 px cyan arrow between. Left: folder glyph, "ORIGINAL · the
+  source" 9.5/600 secondary, "11 Lakeshore Wedding  ·  Footage SSD" 12.5/600, the path 10 tertiary. Right: drive glyph and "COPY · checked
+  against the original" in cyan, "11 Lakeshore Wedding  ·  Studio NAS", path. Then four counters (number 28/700 in the section colour,
+  label 11 secondary): Match, Missing from the copy (in the original only), Different, Only in the copy (not in the original); the two long
+  labels get wider tracks so nothing wraps at 942 px.
+  List card, sections in that order (Match not listed), header in the section colour: "Missing from the copy · in the original 11 Lakeshore
+  Wedding only", "Different", "Only in the copy 11 Lakeshore Wedding · not in the original". Row tracks `14 state · 18 icon · 1fr name ·
+  110 folder · 190 reason · 64 size · 24 reveal`. No bottom collector bar: the copy button lives in the result card.
 
 Sample data: the copy is 6 folders (1,204 files, 312 GB) from Footage SSD to Archive 8TB and Studio NAS. "11 Lakeshore Wedding" is 682 files and 212.4 GB wherever it appears.
 
