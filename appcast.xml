@@ -3,6 +3,15 @@
   <channel>
     <title>Stowmap</title>
     <item>
+      <title>Version 1.9.2</title>
+      <pubDate>Thu, 03 Dec 2026 15:43:42 GMT</pubDate>
+      <sparkle:version>1.9.2</sparkle:version>
+      <sparkle:shortVersionString>1.9.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Proxies render two or three clips at once on fast drives, at normal priority, decoding ProRes in its native format, so an SSD runs at full speed.</p>]]></description>
+      <enclosure url="https://github.com/troymeekhof/stowmap/releases/download/v1.9.2/Stowmap-1.9.2.zip" type="application/octet-stream" sparkle:edSignature="eWIxig5VcdUMLB97ydgt4ZCRyJSP+cHxZ/ZIbKzq2oPO5zCsgDlnmkza6Dk+J+M29u0hmeSHu0ueUCr4vwXBCQ==" length="7910466" />
+    </item>
+    <item>
       <title>Version 1.9.1</title>
       <pubDate>Thu, 03 Dec 2026 01:56:07 GMT</pubDate>
       <sparkle:version>1.9.1</sparkle:version>
