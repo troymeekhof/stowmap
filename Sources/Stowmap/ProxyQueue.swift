@@ -56,7 +56,8 @@ final class ProxyJobs: ObservableObject {
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
         }
-        DispatchQueue.global(qos: .utility).async { [weak self] in
+        // Normal priority: macOS slows down work marked as background (utility) when anything else is busy.
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let clips = ProxyMaker.clips(under: roots, keepGoing: { !maker.isCancelled }, found: { _ in })
             let made = maker.run(clips)
             let stopped = maker.isCancelled

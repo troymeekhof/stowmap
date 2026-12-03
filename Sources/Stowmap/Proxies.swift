@@ -162,7 +162,7 @@ final class ProxyMaker: @unchecked Sendable {
 
     // MARK: run
 
-    /// Makes a proxy for each clip in turn. Returns one result per clip (clips not reached after a stop
+    /// Makes a proxy for each clip, several at once (see `lanes`). Returns one result per clip (clips not reached after a stop
     /// are left out).
     func run(_ clips: [String]) -> [ProxyResult] {
         update { $0.listing = false; $0.clipCount = clips.count; $0.overall = 0 }
@@ -179,27 +179,50 @@ final class ProxyMaker: @unchecked Sendable {
             }
         }
         let total = max(0.0001, weights.reduce(0, +))
-        var before = 0.0
-        for (i, clip) in clips.enumerated() {
-            if isCancelled { break }
-            let w = i < weights.count ? weights[i] : 1
-            update {
-                $0.clipIndex = i
-                $0.clipName = (clip as NSString).lastPathComponent
-                $0.clipFraction = 0
-                $0.overall = before / total
-            }
-            let base = before
-            let r = makeOne(clip) { [weak self] f in
-                self?.update {
-                    $0.clipFraction = min(1, max(0, f))
-                    $0.overall = min(1, (base + w * min(1, max(0, f))) / total)
+        let lanes = Self.lanes(for: clips)
+        let tally = NSLock()
+        var next = 0
+        var finishedWeight = 0.0
+        var partial: [Int: Double] = [:]          // clip index → its own fraction, while it renders
+        func overall() -> Double {
+            var sum = finishedWeight
+            for (i, f) in partial { sum += (i < weights.count ? weights[i] : 1) * f }
+            return min(1, sum / total)
+        }
+        DispatchQueue.concurrentPerform(iterations: lanes) { _ in
+            while true {
+                tally.lock()
+                if isCancelled || next >= clips.count { tally.unlock(); return }
+                let i = next
+                next += 1
+                partial[i] = 0
+                tally.unlock()
+                let clip = clips[i]
+                let w = i < weights.count ? weights[i] : 1
+                update {
+                    $0.clipIndex = i
+                    $0.clipName = (clip as NSString).lastPathComponent
+                    $0.clipFraction = 0
                 }
+                let r = makeOne(clip) { [weak self] f in
+                    tally.lock()
+                    partial[i] = min(1, max(0, f))
+                    let o = overall()
+                    tally.unlock()
+                    self?.update {
+                        $0.clipFraction = min(1, max(0, f))
+                        $0.overall = o
+                    }
+                }
+                lock.lock(); done.append(r); lock.unlock()
+                tally.lock()
+                partial[i] = nil
+                finishedWeight += w
+                let o = overall()
+                tally.unlock()
+                update { $0.overall = o }
+                if r.outcome == .stopped { return }
             }
-            lock.lock(); done.append(r); lock.unlock()
-            before += w
-            update { $0.clipFraction = 1; $0.overall = min(1, before / total) }
-            if r.outcome == .stopped { break }
         }
         return results
     }
@@ -223,26 +246,18 @@ final class ProxyMaker: @unchecked Sendable {
         let folder = Self.proxyFolder(for: clip)
         let final = Self.proxyPath(for: clip)
         let temp = final + Self.partialSuffix
-        var madeFolder = false
-        if !fm.fileExists(atPath: folder) {
-            do {
-                try fm.createDirectory(atPath: folder, withIntermediateDirectories: false)
-                madeFolder = true
-            } catch {
-                return ProxyResult(clip: clip, outcome: .failed,
-                                   note: "Couldn't make a Proxy folder beside it (\(error.localizedDescription))")
-            }
+        let madeFolder: Bool
+        do { madeFolder = try Self.claimFolder(folder) } catch {
+            return ProxyResult(clip: clip, outcome: .failed,
+                               note: "Couldn't make a Proxy folder beside it (\(error.localizedDescription))")
         }
-        func tidy() {
-            try? fm.removeItem(atPath: temp)
-            if madeFolder, let left = try? fm.contentsOfDirectory(atPath: folder), left.isEmpty {
-                try? fm.removeItem(atPath: folder)
-            }
-        }
+        defer { Self.releaseFolder(folder, made: madeFolder) }
+        func tidy() { try? fm.removeItem(atPath: temp) }
 
         let formats: [OSType] = settings.codec == .h264
             ? [kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, kCVPixelFormatType_32BGRA]
-            : [kCVPixelFormatType_422YpCbCr10, kCVPixelFormatType_422YpCbCr8, kCVPixelFormatType_32BGRA]
+            : [kCVPixelFormatType_422YpCbCr10BiPlanarVideoRange, kCVPixelFormatType_422YpCbCr10,
+               kCVPixelFormatType_422YpCbCr8, kCVPixelFormatType_32BGRA]
         var outcome = Attempt.failed("macOS couldn't read it")
         for format in formats {
             try? fm.removeItem(atPath: temp)
@@ -274,6 +289,45 @@ final class ProxyMaker: @unchecked Sendable {
     }
 
     private static let cantRead = "macOS can't read"
+
+    // Several clips render at once, often into the same Proxy folder. The folder is made once, and an
+    // empty one this run made is removed only after the last clip using it has finished.
+    private static let folderLock = NSLock()
+    private static var folderUsers: [String: Int] = [:]
+    private static var foldersMade = Set<String>()
+
+    private static func claimFolder(_ folder: String) throws -> Bool {
+        folderLock.lock(); defer { folderLock.unlock() }
+        var made = false
+        if !FileManager.default.fileExists(atPath: folder) {
+            try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            foldersMade.insert(folder)
+            made = true
+        }
+        folderUsers[folder, default: 0] += 1
+        return made
+    }
+
+    private static func releaseFolder(_ folder: String, made: Bool) {
+        folderLock.lock(); defer { folderLock.unlock() }
+        let left = (folderUsers[folder] ?? 1) - 1
+        if left > 0 { folderUsers[folder] = left; return }
+        folderUsers[folder] = nil
+        if foldersMade.remove(folder) != nil,
+           let items = try? FileManager.default.contentsOfDirectory(atPath: folder), items.isEmpty {
+            try? FileManager.default.removeItem(atPath: folder)
+        }
+    }
+
+    /// How many clips to render at once. One clip's decode, scale and encode chain leaves most of the
+    /// media engines idle, so fast local drives get three at a time and other drives two; Macs with fewer
+    /// cores (where ProRes may be encoded in software) get fewer.
+    static func lanes(for clips: [String]) -> Int {
+        guard clips.count > 1 else { return 1 }
+        let fast = clips.first.flatMap { Hardware.expected(forPath: $0) }.map { $0.mbps >= 300 } ?? false
+        let byCores = max(1, ProcessInfo.processInfo.activeProcessorCount / 3)
+        return max(1, min(clips.count, fast ? 3 : 2, byCores))
+    }
 
     /// Shared between the writer callbacks and the thread waiting on them.
     private final class Pump: @unchecked Sendable {
