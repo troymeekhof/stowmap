@@ -3,6 +3,15 @@
   <channel>
     <title>Stowmap</title>
     <item>
+      <title>Version 1.9.1</title>
+      <pubDate>Thu, 03 Dec 2026 01:56:07 GMT</pubDate>
+      <sparkle:version>1.9.1</sparkle:version>
+      <sparkle:shortVersionString>1.9.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Check a Copy says plainly which folder is the original (the source) and which is the copy being checked: labelled boxes with drive names, a swap button, an Original → Copy strip on the results, counts that name the side each file is missing from, and &quot;Copy N Missing Files into the Copy&quot; with a confirmation naming both folders. Queue rows say the same.</p>]]></description>
+      <enclosure url="https://github.com/troymeekhof/stowmap/releases/download/v1.9.1/Stowmap-1.9.1.zip" type="application/octet-stream" sparkle:edSignature="h1dVPq1i6KAJvOFckJ+UR0HEJnNuAMHhsqcSzz8Z2ROYDbW3Jx35fWis1zNIV4sFRqwXWOGlcZNzqbjP4z51Dw==" length="7899809" />
+    </item>
+    <item>
       <title>Version 1.9</title>
       <pubDate>Wed, 02 Dec 2026 20:41:03 GMT</pubDate>
       <sparkle:version>1.9</sparkle:version>
