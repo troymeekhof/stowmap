@@ -918,12 +918,22 @@ private struct CheckCopyView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 14) {
-                pick("Original", "folder.fill", transfer.original, original: true)
-                Image(systemName: "arrow.left.arrow.right").font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Theme.textSecondary)
-                pick("Copy to check", "externaldrive.fill", transfer.copyFolder, original: false)
+                pick("Original · the source", "folder.fill", transfer.original, original: true)
+                VStack(spacing: 6) {
+                    Image(systemName: "arrow.right").font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.cyan)
+                    Text("is checked\nagainst").font(.system(size: 10)).foregroundStyle(Theme.textSecondary)
+                        .multilineTextAlignment(.center)
+                    Button { transfer.swapCheckFolders() } label: {
+                        Image(systemName: "arrow.left.arrow.right").font(.system(size: 11, weight: .semibold))
+                    }
+                    .buttonStyle(QuietButtonStyle())
+                    .help("Swap which folder is the original and which is the copy")
+                    .disabled(transfer.original == nil && transfer.copyFolder == nil)
+                }
+                .frame(width: 70)
+                pick("Copy · the one being checked", "externaldrive.fill", transfer.copyFolder, original: false)
             }
-            .frame(height: 118)
+            .frame(height: 128)
 
             HStack(spacing: 12) {
                 Picker("", selection: $transfer.checkFull) {
@@ -947,10 +957,10 @@ private struct CheckCopyView: View {
             Card(padding: 24) {
                 VStack(alignment: .leading, spacing: 10) {
                     CardTitle(text: "What it tells you", symbol: "questionmark.circle")
-                    Text("Whether every file in the original is in the copy, which ones are missing, which are a different size (usually an interrupted copy), and what is only in the copy.")
+                    Text("Whether every file in the original (the source) made it into the copy: which are missing from the copy, which are a different size (usually an interrupted copy), and what is only in the copy.")
                         .font(.system(size: 12.5)).foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("Nothing is changed in either folder. If files are missing you can copy just those across afterwards.")
+                    Text("Nothing is changed in either folder. If files are missing from the copy, one button copies just those, from the original into the copy.")
                         .font(.system(size: 12.5)).foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("Line up as many checks and copies as you like. Jobs on separate drives run at the same time; the rest take turns.")
@@ -974,7 +984,8 @@ private struct CheckCopyView: View {
             if let path {
                 Text((path as NSString).lastPathComponent).font(.system(size: 15, weight: .bold, design: .rounded))
                     .lineLimit(1).truncationMode(.middle).padding(.horizontal, 4)
-                Text(path).font(.system(size: 10.5)).foregroundStyle(Theme.textTertiary)
+                let drive = TransferModel.driveName(path)
+                Text(drive.isEmpty ? path : "on \(drive)  ·  \(path)").font(.system(size: 10.5)).foregroundStyle(Theme.textTertiary)
                     .lineLimit(1).truncationMode(.head).padding(.horizontal, 4)
             } else {
                 Text("Drop a folder here").font(.system(size: 12.5)).foregroundStyle(Theme.textSecondary)
@@ -1025,13 +1036,7 @@ private struct CheckRunningView: View {
                     }
                 }
             }
-            Card(padding: 14) {
-                VStack(alignment: .leading, spacing: 8) {
-                    side("Original", "folder.fill", job.original)
-                    Rectangle().fill(Color.white.opacity(0.06)).frame(height: 1)
-                    side("Copy", "externaldrive.fill", job.copy)
-                }
-            }
+            CheckDirection(original: job.original, copy: job.copy)
             Spacer(minLength: 0)
         }
     }
@@ -1127,10 +1132,46 @@ private struct CheckRunningView: View {
 }
 
 /// What a finished check found.
+/// Original → copy, with folder and drive names, so it's never in doubt which side is which.
+struct CheckDirection: View {
+    var original: String
+    var copy: String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            side("ORIGINAL · the source", "folder.fill", original, Theme.textSecondary)
+            Image(systemName: "arrow.right").font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.cyan)
+            side("COPY · checked against the original", "externaldrive.fill", copy, Theme.cyan)
+        }
+    }
+
+    private func side(_ role: String, _ symbol: String, _ path: String, _ tint: Color) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(tint).frame(width: 18)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(role).font(.system(size: 9.5, weight: .semibold)).foregroundStyle(tint)
+                let drive = TransferModel.driveName(path)
+                Text((path as NSString).lastPathComponent + (drive.isEmpty ? "" : "  ·  \(drive)"))
+                    .font(.system(size: 12.5, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                Text(path).font(.system(size: 10)).foregroundStyle(Theme.textTertiary).lineLimit(1).truncationMode(.head)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.white.opacity(0.05)))
+    }
+}
+
 private struct CheckResultView: View {
     @EnvironmentObject var transfer: TransferModel
     var job: QueueJob
     var r: CompareResult
+    @State private var confirmCopy = false
+
+    private var originalName: String { (job.original as NSString).lastPathComponent }
+    private var copyName: String { (job.copy as NSString).lastPathComponent }
+    private var missingBytes: Int64 { r.missing.reduce(0) { $0 + $1.sizeOriginal } }
 
     var body: some View {
         VStack(spacing: 14) {
@@ -1144,22 +1185,26 @@ private struct CheckResultView: View {
                                  ? (r.full ? "The copy is complete and every checksum matches." : "The copy has every file, at the same sizes.")
                                  : "The copy is not complete.")
                                 .font(.system(size: 17, weight: .bold, design: .rounded))
-                            Text(job.copy).font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
-                                .lineLimit(1).truncationMode(.head)
                         }
                         Spacer(minLength: 8)
                         if !r.missing.isEmpty {
-                            Button { transfer.copyMissing(from: job) } label: {
-                                Label("Copy the \(Fmt.count(r.missing.count)) Missing File\(r.missing.count == 1 ? "" : "s")", systemImage: "arrow.right.circle.fill")
+                            VStack(alignment: .trailing, spacing: 4) {
+                                Button { confirmCopy = true } label: {
+                                    Label("Copy \(Fmt.count(r.missing.count)) Missing File\(r.missing.count == 1 ? "" : "s") into the Copy",
+                                          systemImage: "arrow.right.circle.fill")
+                                }
+                                .buttonStyle(GlowButtonStyle())
+                                Text("From \(originalName) → into \(copyName)").font(.system(size: 10.5)).foregroundStyle(Theme.textSecondary)
+                                    .lineLimit(1).truncationMode(.middle)
                             }
-                            .buttonStyle(GlowButtonStyle())
                         }
                     }
+                    CheckDirection(original: job.original, copy: job.copy)
                     HStack(spacing: 12) {
                         counter(r.matched, "Match", Theme.good)
-                        counter(r.missing.count, "Missing from the copy", Theme.bad)
+                        counter(r.missing.count, "Missing from the copy (in the original only)", Theme.bad)
                         counter(r.different.count, "Different", Theme.warn)
-                        counter(r.extra.count, "Only in the copy", Theme.cyan)
+                        counter(r.extra.count, "Only in the copy (not in the original)", Theme.cyan)
                     }
                     if !r.full && r.isComplete {
                         Text("Sizes match, which catches missing and interrupted files. Run Full to compare the contents too.")
@@ -1170,9 +1215,9 @@ private struct CheckResultView: View {
             Card(padding: 8) {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        section("Missing from the copy", r.missing, Theme.bad) { Fmt.bytes($0.sizeOriginal) }
+                        section("Missing from the copy · in the original \(originalName) only", r.missing, Theme.bad) { Fmt.bytes($0.sizeOriginal) }
                         section("Different", r.different, Theme.warn) { "\(Fmt.bytes($0.sizeOriginal)) → \(Fmt.bytes($0.sizeCopy))" }
-                        section("Only in the copy", r.extra, Theme.cyan) { Fmt.bytes($0.sizeCopy) }
+                        section("Only in the copy \(copyName) · not in the original", r.extra, Theme.cyan) { Fmt.bytes($0.sizeCopy) }
                         if r.missing.isEmpty && r.different.isEmpty && r.extra.isEmpty {
                             Text("Nothing to list. \(Fmt.count(r.matched)) files, \(Fmt.bytes(r.matchedBytes)).")
                                 .font(.system(size: 12.5)).foregroundStyle(Theme.textSecondary).padding(16)
@@ -1183,6 +1228,18 @@ private struct CheckResultView: View {
             }
             .frame(maxHeight: .infinity)
         }
+        .confirmationDialog("Copy \(Fmt.count(r.missing.count)) missing file\(r.missing.count == 1 ? "" : "s") into the copy?",
+                            isPresented: $confirmCopy, titleVisibility: .visible) {
+            Button("Copy into \(copyName)") { transfer.copyMissing(from: job) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("\(Fmt.bytes(missingBytes)) will be copied FROM the original “\(originalName)”\(drive(job.original)) INTO the copy “\(copyName)”\(drive(job.copy)), keeping the folder layout, and verified. Nothing in the original changes, and files already in the copy are left alone.")
+        }
+    }
+
+    private func drive(_ path: String) -> String {
+        let d = TransferModel.driveName(path)
+        return d.isEmpty ? "" : " on \(d)"
     }
 
     private func counter(_ n: Int, _ label: String, _ color: Color) -> some View {

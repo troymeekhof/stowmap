@@ -480,7 +480,7 @@ final class JobRun: ObservableObject {
         if result.isComplete {
             summary = full ? "Complete, \(Fmt.count(result.matched)) checksums match" : "Complete, \(Fmt.count(result.matched)) files"
         } else {
-            summary = "\(Fmt.count(result.missing.count)) missing, \(Fmt.count(result.different.count)) different"
+            summary = "\(Fmt.count(result.missing.count)) missing from the copy, \(Fmt.count(result.different.count)) different"
         }
         onFinish?(result.isComplete ? .done : .attention, summary, 1, nil, result)
     }
@@ -1310,6 +1310,18 @@ final class TransferModel: ObservableObject {
         if isOriginal { original = url.standardizedFileURL.path } else { copyFolder = url.standardizedFileURL.path }
     }
 
+    /// Swaps which folder is the original (the source) and which is the copy being checked.
+    func swapCheckFolders() {
+        let a = original
+        original = copyFolder
+        copyFolder = a
+    }
+
+    /// The name of the drive a path is on ("Footage SSD"), for labels.
+    static func driveName(_ path: String) -> String {
+        (try? URL(fileURLWithPath: path).resourceValues(forKeys: [.volumeNameKey]))?.volumeName ?? ""
+    }
+
     func setCheckFolder(_ url: URL, original isOriginal: Bool) {
         var isDir: ObjCBool = false
         let path = url.standardizedFileURL.path
@@ -1326,8 +1338,9 @@ final class TransferModel: ObservableObject {
     /// Starts the check now, or lines it up behind whatever is running.
     func enqueueCheck() {
         guard checkBlocker == nil, let a = original, let b = copyFolder else { return }
-        var job = QueueJob(kind: .check, title: "Check \((b as NSString).lastPathComponent)",
-                           detail: "\(checkFull ? "Checksums" : "Names and sizes")  ·  against \((a as NSString).lastPathComponent)")
+        let copyName = (b as NSString).lastPathComponent, originalName = (a as NSString).lastPathComponent
+        var job = QueueJob(kind: .check, title: "Check copy \(copyName)",
+                           detail: "Copy \(copyName) checked against original \(originalName)  ·  \(checkFull ? "checksums" : "names and sizes")")
         job.options = options
         job.original = a
         job.copy = b
@@ -1353,8 +1366,9 @@ final class TransferModel: ObservableObject {
         }
         guard plan.fileCount > 0 else { return }
         let name = (job.copy as NSString).lastPathComponent
-        var next = QueueJob(kind: .copy, title: "Copy \(Fmt.count(plan.fileCount)) missing file\(plan.fileCount == 1 ? "" : "s")",
-                            detail: "\(Fmt.bytes(plan.totalBytes)) to \(name)  ·  \(hash.title)  ·  verifying")
+        let from = (job.original as NSString).lastPathComponent
+        var next = QueueJob(kind: .copy, title: "Copy \(Fmt.count(plan.fileCount)) missing file\(plan.fileCount == 1 ? "" : "s") into \(name)",
+                            detail: "From original \(from) → into copy \(name)  ·  \(Fmt.bytes(plan.totalBytes))  ·  \(hash.title)  ·  verifying")
         next.options = TransferOptions(hash: hash, verify: verify == .off ? .destination : verify, conflict: .skip,
                                        includeHidden: includeHidden, skipClutter: true, writeLists: writeLists)
         next.sources = [SourceItem(path: job.original, files: plan.fileCount, bytes: plan.totalBytes, sized: true, isFolder: true)]
