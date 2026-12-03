@@ -58,6 +58,8 @@ final class ProxyMaker: @unchecked Sendable {
     let settings: ProxySettings
     private let lock = NSLock()
     private var cancelled = false
+    /// Set by the self-test to force several clips at once on a small machine.
+    var lanesOverride: Int?
     private var state = Progress()
     private var done: [ProxyResult] = []
 
@@ -179,7 +181,7 @@ final class ProxyMaker: @unchecked Sendable {
             }
         }
         let total = max(0.0001, weights.reduce(0, +))
-        let lanes = Self.lanes(for: clips)
+        let lanes = max(1, min(clips.count, lanesOverride ?? Self.lanes(for: clips)))
         let tally = NSLock()
         var next = 0
         var finishedWeight = 0.0

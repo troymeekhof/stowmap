@@ -28,6 +28,7 @@ enum ProxyTests {
         // ProRes Proxy and H.264. ProRes encoding should be on every Mac with macOS 13, but a CI virtual
         // machine may lack it; at least one of the two has to work, and whatever is made has to be right.
         var working = 0
+        var good: ProxySettings.Codec?
         for (dir, clip, c) in [(dirA, clipA, ProxySettings.Codec.proResProxy), (dirB, clipB, ProxySettings.Codec.h264)] {
             var s = ProxySettings()
             s.enabled = true
@@ -42,6 +43,7 @@ enum ProxyTests {
                       "proxies: a failed \(c.title) proxy leaves no partial file")
                 continue
             }
+            good = c
             let proxyPath = dir + "/Proxy/C0001.mov"
             let exists = fm.fileExists(atPath: proxyPath)
             check(exists, "proxies: \(c.title) proxy written to Proxy/C0001.mov")
@@ -71,6 +73,27 @@ enum ProxyTests {
         check(working > 0, "proxies: at least one proxy codec works on this Mac")
 
         // Camera raw is noted, not converted; a stop before starting makes nothing.
+        // Several clips in one folder rendered at the same time: each gets its proxy, the shared Proxy
+        // folder is made once, and nothing half-written is left.
+        if let c = good {
+            let parDir = base + "/proxies/P001"
+            try? fm.createDirectory(atPath: parDir, withIntermediateDirectories: true)
+            for n in 1...4 { try? fm.copyItem(atPath: clipA, toPath: parDir + "/C000\(n).mov") }
+            var s = ProxySettings()
+            s.enabled = true
+            s.size = .quarter
+            s.codec = c
+            let maker = ProxyMaker(settings: s)
+            maker.lanesOverride = 3
+            let results = maker.run(ProxyMaker.clips(under: [parDir], keepGoing: { true }))
+            let made = results.filter { $0.outcome == .made }.count
+            let inFolder = ((try? fm.contentsOfDirectory(atPath: parDir + "/Proxy")) ?? []).filter { !$0.hasPrefix(".") }
+            let partials = inFolder.filter { $0.hasSuffix(ProxyMaker.partialSuffix) }
+            check(results.count == 4 && made == 4 && inFolder.count == 4 && partials.isEmpty,
+                  "proxies: three clips at once in one folder all get their proxy (\(made) of 4 made, \(inFolder.count) files)")
+            if made != 4 { for r in results where r.outcome != .made { print("      \((r.clip as NSString).lastPathComponent): \(r.note)") } }
+        }
+
         let rawDir = base + "/proxies/R001"
         try? fm.createDirectory(atPath: rawDir, withIntermediateDirectories: true)
         fm.createFile(atPath: rawDir + "/A001_C001.braw", contents: Data(repeating: 0, count: 64))
