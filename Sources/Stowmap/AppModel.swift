@@ -534,6 +534,9 @@ final class AppModel: ObservableObject {
 
     init() {
         let nc = NSWorkspace.shared.notificationCenter
+        observers.append(NotificationCenter.default.addObserver(forName: .stowmapShowCopy, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.pane = .copy }
+        })
         for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification,
                      NSWorkspace.didRenameVolumeNotification] {
             observers.append(nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in

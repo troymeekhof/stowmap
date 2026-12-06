@@ -808,6 +808,18 @@ private struct CopyDoneView: View {
                                 Button { Finder.reveal(report) } label: { Label("Show Report", systemImage: "doc.richtext") }
                                     .buttonStyle(QuietButtonStyle())
                             }
+                            if transfer.canRetry(job.id) {
+                                Button {
+                                    if !transfer.retry(job.id) {
+                                        let a = NSAlert()
+                                        a.messageText = "This copy can't start again yet"
+                                        a.informativeText = "Its files or one of its destinations aren't plugged in. Plug the drive back in and choose Try Again."
+                                        a.runModal()
+                                    }
+                                } label: { Label("Try Again", systemImage: "arrow.clockwise") }
+                                    .buttonStyle(QuietButtonStyle(tint: Theme.amber))
+                                    .help("Copies what's missing and checks what's already there. Nothing is replaced.")
+                            }
                             Button { transfer.reset() } label: { Label("New Copy", systemImage: "plus") }
                                 .buttonStyle(QuietButtonStyle(tint: Theme.cyan))
                         }
@@ -1428,6 +1440,10 @@ struct QueueColumn: View {
                 Text("Proxies, dailies & JPEGs last")
             }
             .help("Renders wait behind every copy and check, so each card is offloaded first. Drag any job to change the order.")
+            Toggle(isOn: $transfer.autoRetry) {
+                Text("Try failed copies again")
+            }
+            .help("A copy that doesn't finish cleanly is tried once more on its own: right away if its files are there, or when its card is plugged back in. Files already copied are checked, not copied again.")
             Toggle(isOn: $transfer.ejectWhenDone) {
                 Text("Eject drives when done")
             }
@@ -1513,7 +1529,25 @@ struct QueueColumn: View {
             Divider()
             Button("Take Out of Queue") { transfer.remove(job.id) }
         case .done, .attention, .stopped:
+            if transfer.canRetry(job.id) {
+                Button("Try Again") { retry(job) }
+            }
             Button("Clear from List") { transfer.remove(job.id) }
+        }
+        if job.kind == .copy, !job.dests.isEmpty {
+            Divider()
+            Button(job.dests.count == 1 ? "Show Destination in Finder" : "Show Destinations in Finder") {
+                for d in job.dests { Finder.open(d.path) }
+            }
+        }
+    }
+
+    private func retry(_ job: QueueJob) {
+        if !transfer.retry(job.id) {
+            let a = NSAlert()
+            a.messageText = "\(job.title) can't start again yet"
+            a.informativeText = "Its files or one of its destinations aren't plugged in. Plug the drive back in and choose Try Again."
+            a.runModal()
         }
     }
 
@@ -1527,7 +1561,11 @@ struct QueueColumn: View {
             guard let run = transfer.runs[job.id] else { return Fmt.pct(job.fraction) }
             let mb = run.liveSpeed > 0 ? String(format: "%.0f MB/s", run.liveSpeed / 1_000_000) : nil
             return [Fmt.pct(job.fraction), mb, run.eta].compactMap { $0 }.joined(separator: "  ·  ")
-        case .done, .attention, .stopped: return job.summary
+        case .done, .attention, .stopped:
+            // Keep "65.03 GB to NINJAV" from the waiting line, so finished rows say where things went.
+            let place = job.detail.components(separatedBy: "  ·  ").first { $0.contains(" to ") }
+            let tries = job.tries > 1 ? "try \(job.tries)" : nil
+            return [job.summary, place, tries].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "  ·  ")
         }
     }
 

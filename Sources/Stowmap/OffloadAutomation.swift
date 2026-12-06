@@ -102,7 +102,7 @@ final class OffloadAutomation: ObservableObject {
         show(OffloadPrompt(volumePath: path, volumeName: name, card: card, presetIDs: ids, problem: nil))
         if !NSApp.isActive {
             let cardText = card.map { "\($0.noun) \(name)" } ?? name
-            OffloadNotifier.post("\(cardText) plugged in. Open Stowmap to offload it with ‘\(first.name)’.")
+            OffloadNotifier.post("\(cardText) plugged in. Offload it with ‘\(first.name)’?", offerVolume: path)
         }
     }
 
@@ -197,8 +197,8 @@ final class OffloadAutomation: ObservableObject {
         guard !sources.isEmpty else { return "\(name) is empty. Nothing to offload." }
 
         let n = targets.count
-        let drives = "\(n) drive\(n == 1 ? "" : "s")"
-        let detail = "\(preset.name)  ·  \(used > 0 ? Fmt.bytes(used) + " to " : "")\(drives)  ·  \(preset.options.hash.title)"
+        let place = Self.list(dests.map(Self.driveName)) + (sub.isEmpty ? "" : " › " + sub)
+        let detail = "\(preset.name)  ·  \(used > 0 ? Fmt.bytes(used) + " to " : "to ")\(place)  ·  \(preset.options.hash.title)"
         let id = transfer.enqueueCopy(sources: sources, dests: targets, options: preset.options,
                                       title: "Offload \(label)", detail: detail,
                                       bytes: used * (preset.options.verify == .off ? 1 : 2))
@@ -206,7 +206,7 @@ final class OffloadAutomation: ObservableObject {
                              verify: preset.options.verify, eject: preset.ejectWhenVerified)
         PresetStore.shared.bumpReel(preset.id)
         prompts.removeAll { $0.volumePath == path }
-        OffloadNotifier.post("Offloading \(label) to \(drives).")
+        OffloadNotifier.post("Offloading \(label) to \(place).")
         return nil
     }
 
@@ -302,12 +302,19 @@ enum OffloadNotifier {
     private static let presenter = OffloadNotificationPresenter()
     private static var ready = false
 
-    static func post(_ body: String) {
+    static let offerCategory = "stowmap.offer"
+    static let offloadAction = "stowmap.offload"
+
+    /// `offerVolume`: a card waiting for a yes. The notification gets an Offload button that starts it.
+    static func post(_ body: String, offerVolume: String? = nil) {
         // Notifications need a real app bundle (not a bare binary from `swift run` or the self-test).
         guard Bundle.main.bundleIdentifier != nil, Bundle.main.bundlePath.hasSuffix(".app") else { return }
         let center = UNUserNotificationCenter.current()
         if !ready {
             center.delegate = presenter
+            let offload = UNNotificationAction(identifier: offloadAction, title: "Offload", options: [])
+            center.setNotificationCategories([UNNotificationCategory(identifier: offerCategory, actions: [offload],
+                                                                     intentIdentifiers: [], options: [])])
             ready = true
         }
         center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
@@ -315,6 +322,10 @@ enum OffloadNotifier {
             let content = UNMutableNotificationContent()
             content.body = body
             content.sound = .default
+            if let offerVolume {
+                content.categoryIdentifier = offerCategory
+                content.userInfo = ["volume": offerVolume]
+            }
             let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
             UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
         }
@@ -327,4 +338,31 @@ final class OffloadNotificationPresenter: NSObject, UNUserNotificationCenterDele
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         completionHandler([.banner, .sound])
     }
+
+    /// Offload on the notification starts the card's offload; clicking the notification itself opens Copy & Verify.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        let volume = response.notification.request.content.userInfo["volume"] as? String
+        let action = response.actionIdentifier
+        Task { @MainActor in
+            if let volume {
+                let auto = OffloadAutomation.shared
+                if action == OffloadNotifier.offloadAction, let prompt = auto.prompts.first(where: { $0.volumePath == volume }) {
+                    auto.accept(prompt)
+                    if let p = auto.prompts.first(where: { $0.volumePath == volume }), let problem = p.problem {
+                        OffloadNotifier.post(problem)
+                    }
+                } else {
+                    NSApp.activate(ignoringOtherApps: true)
+                    NotificationCenter.default.post(name: .stowmapShowCopy, object: nil)
+                }
+            }
+        }
+        completionHandler()
+    }
+}
+
+extension Notification.Name {
+    /// Opens the Copy & Verify screen (a card notification was clicked).
+    static let stowmapShowCopy = Notification.Name("stowmapShowCopy")
 }

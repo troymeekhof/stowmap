@@ -42,6 +42,7 @@ struct QueueJob: Identifiable {
     var devices: Set<String> = []        // the drives and links it uses; jobs that share none can run together
     var after: UUID?                     // waits for this job to finish first (proxies wait for their copy)
     var startedAt: Date?                 // when it started running (for the queue's time left)
+    var tries = 1                        // 2 and up: a retry of a job that didn't finish cleanly
 
     // Copy
     var sources: [TransferModel.SourceItem] = []
@@ -547,6 +548,15 @@ final class TransferModel: ObservableObject {
     @Published var ejectWhenDone: Bool = UserDefaults.standard.bool(forKey: "queueEjectWhenDone") {
         didSet { UserDefaults.standard.set(ejectWhenDone, forKey: "queueEjectWhenDone") }
     }
+    /// Copies that didn't finish cleanly are tried once more on their own (when the files can be found).
+    @Published var autoRetry: Bool = UserDefaults.standard.object(forKey: "queueAutoRetry") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(autoRetry, forKey: "queueAutoRetry") }
+    }
+    /// Copies waiting for their card to come back before the automatic retry.
+    private var retryWhenMounted = Set<UUID>()
+    private var mountObserver: NSObjectProtocol?
+    /// Open folders on the drives the queue still needs, so Finder can't eject one mid-job.
+    private var holds: [String: Int32] = [:]
     /// Drives used in this queue run: their volumes, and whether every job on them ended done.
     private var driveUse: [String: (volumes: Set<String>, clean: Bool, names: [String])] = [:]
 
@@ -681,7 +691,7 @@ final class TransferModel: ObservableObject {
         return out
     }
 
-    private func enqueue(_ job: QueueJob) {
+    private func enqueue(_ job: QueueJob, at slot: Int? = nil) {
         var job = job
         job.devices = devices(for: job)
         let wasIdle = !isBusy
@@ -690,7 +700,9 @@ final class TransferModel: ObservableObject {
             for i in queue.indices { queue[i].counted = false }
             inspectID = nil
         }
-        if rendersLast && !job.isRender && job.state == .waiting {
+        if let slot {
+            queue.insert(job, at: min(max(0, slot), queue.count))
+        } else if rendersLast && !job.isRender && job.state == .waiting {
             // Before the run of waiting proxies/JPEGs/dailies at the end of the queue.
             var at = queue.count
             while at > 0, queue[at - 1].state == .waiting, queue[at - 1].isRender { at -= 1 }
@@ -701,6 +713,7 @@ final class TransferModel: ObservableObject {
         showQueue = true
         if wasIdle && !job.isExternal { inspectID = job.id }
         advance()
+        refreshHolds()
     }
 
     /// Starts every waiting job that fits: its drives are free, or they're SSDs with bandwidth to spare for it.
@@ -786,6 +799,7 @@ final class TransferModel: ObservableObject {
             }
             self.runs[id] = nil
             self.lastFinishedID = id
+            self.refreshHolds()                  // let go of drives no other job needs, so a preset can eject its card
             if let done = self.queue.first(where: { $0.id == id }) { self.onJobFinished?(done) }
             self.refreshQueue()
             // Settle the jobs waiting on this copy first, so advance() never starts one the copy didn't earn.
@@ -794,6 +808,7 @@ final class TransferModel: ObservableObject {
             self.settleDailies(after: id, state: state)
             self.advance()
             self.releaseDrives(of: id)
+            self.scheduleAutoRetry(id)
         }
         runs[id] = run
         DockProgress.set(queueFraction, for: "copy")
@@ -870,6 +885,7 @@ final class TransferModel: ObservableObject {
         }
         lastFinishedID = id
         refreshQueue()
+        refreshHolds()
         advance()
         releaseDrives(of: id)
     }
@@ -888,8 +904,10 @@ final class TransferModel: ObservableObject {
     func remove(_ id: UUID) {
         guard runs[id] == nil, external[id] == nil else { return }
         queue.removeAll { $0.id == id || ($0.after == id && $0.state == .waiting) }
+        retryWhenMounted.remove(id)
         if inspectID == id { inspectID = nil }
         advance()
+        refreshHolds()
     }
 
     /// Moves a waiting job up or down past the next waiting job (running and finished jobs stay put).
@@ -949,6 +967,7 @@ final class TransferModel: ObservableObject {
     /// After a job ends: notes the drives it used, and ejects each one no other unfinished job needs,
     /// when "eject when done" is on and every job that used it ended done.
     private func releaseDrives(of id: UUID) {
+        refreshHolds()
         guard let job = queue.first(where: { $0.id == id }) else { return }
         let boot = Hardware.deviceKey(forPath: "/")
         for path in paths(of: job) {
@@ -1035,6 +1054,131 @@ final class TransferModel: ObservableObject {
         }
         for run in runs.values { run.stop() }
         for id in external.keys { runner(for: id)?.stop() }
+        retryWhenMounted.removeAll()
+        refreshHolds()
+    }
+
+    // MARK: try again
+
+    func canRetry(_ id: UUID) -> Bool {
+        guard let j = queue.first(where: { $0.id == id }) else { return false }
+        return (j.kind == .copy || j.kind == .check) && (j.state == .attention || j.state == .stopped)
+    }
+
+    /// Puts a copy (or copy check) that didn't finish cleanly back in the queue where it was. Files already on a
+    /// destination are kept and checked against the source; only the rest are copied. A card that came back
+    /// under another name ("NO NAME 1") is found again.
+    @discardableResult
+    func retry(_ id: UUID, automatic: Bool = false) -> Bool {
+        guard canRetry(id), let i = queue.firstIndex(where: { $0.id == id }) else { return false }
+        let old = queue[i]
+        var job = QueueJob(kind: old.kind, title: old.title, detail: old.detail)
+        job.options = old.options
+        job.options.conflict = .skip
+        job.tries = old.tries + 1
+        job.dests = old.dests
+        job.destNames = old.destNames
+        job.bytes = old.bytes
+        if old.kind == .copy {
+            var sources: [SourceItem] = []
+            for s in old.sources {
+                guard let p = Self.locate(s.path, size: s.isFolder ? 0 : s.bytes) else { return false }
+                var item = SourceItem(path: p, files: s.files, bytes: s.bytes, sized: s.sized, isFolder: s.isFolder)
+                item.sized = s.sized
+                sources.append(item)
+            }
+            job.sources = sources
+            guard job.dests.allSatisfy({ OffloadAutomation.isFolder($0.path) }) else { return false }
+        } else {
+            guard let a = Self.locate(old.original, size: 0), let b = Self.locate(old.copy, size: 0) else { return false }
+            job.original = a
+            job.copy = b
+            job.full = old.full
+        }
+        retryWhenMounted.remove(id)
+        let hadDailies = queue.contains { $0.after == id && $0.kind == .dailies }
+        // Take out the old row and the renders it skipped; the retry queues its own.
+        queue.removeAll { $0.id == id || ($0.after == id && $0.isFinished) }
+        if inspectID == id { inspectID = nil }
+        enqueue(job, at: i)
+        if job.kind == .copy {
+            queueProxies(after: job)
+            queuePhotos(after: job)
+            if hadDailies { queueDailies(after: job) }
+        }
+        if automatic {
+            OffloadNotifier.post("\(old.title) didn't finish cleanly, so Stowmap is trying it again.")
+        }
+        return true
+    }
+
+    /// The path, or the same file or folder on a card that came back under another name.
+    nonisolated static func locate(_ path: String, size: Int64) -> String? {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: path) { return path }
+        let parts = (path as NSString).pathComponents
+        guard parts.count >= 3, parts[1] == "Volumes" else { return nil }
+        let rest = parts.count > 3 ? NSString.path(withComponents: Array(parts[3...])) : ""
+        let vols = (try? fm.contentsOfDirectory(atPath: "/Volumes")) ?? []
+        let hits = vols.compactMap { v -> String? in
+            let candidate = rest.isEmpty ? "/Volumes/\(v)" : "/Volumes/\(v)/\(rest)"
+            guard fm.fileExists(atPath: candidate) else { return nil }
+            if size > 0, let a = try? fm.attributesOfItem(atPath: candidate), (a[.size] as? NSNumber)?.int64Value != size { return nil }
+            return candidate
+        }
+        // Only when exactly one drive has it: two cards with the same folders must never be mixed up.
+        return hits.count == 1 ? hits[0] : nil
+    }
+
+    /// After a copy ends with problems (not stopped by you): one automatic retry, now if its files are there,
+    /// otherwise as soon as its card is plugged back in.
+    private func scheduleAutoRetry(_ id: UUID) {
+        guard autoRetry, let job = queue.first(where: { $0.id == id }), job.kind == .copy,
+              job.state == .attention, job.tries < 2 else { return }
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            guard let self, self.canRetry(id) else { return }
+            if !self.retry(id, automatic: true) { self.waitForMount(id) }
+        }
+    }
+
+    private func waitForMount(_ id: UUID) {
+        retryWhenMounted.insert(id)
+        guard mountObserver == nil else { return }
+        mountObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didMountNotification,
+                                                                          object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                try? await Task.sleep(nanoseconds: 2_000_000_000)      // let the card finish mounting
+                for id in self.retryWhenMounted where self.canRetry(id) {
+                    if self.retry(id, automatic: true) { self.retryWhenMounted.remove(id) }
+                }
+                self.retryWhenMounted = self.retryWhenMounted.filter { self.canRetry($0) }
+            }
+        }
+    }
+
+    // MARK: keep drives in while they're needed
+
+    /// Holds a folder open on every drive a waiting or running job uses (not this Mac's own disk), so Finder
+    /// says the drive is in use instead of ejecting it mid-job. Lets go as soon as no job needs it.
+    func refreshHolds() {
+        var need = Set<String>()
+        for j in queue where !j.isFinished {
+            for p in paths(of: j) {
+                guard let rv = try? URL(fileURLWithPath: p).resourceValues(forKeys: [.volumeURLKey, .volumeIsInternalKey, .volumeIsLocalKey]),
+                      let vol = rv.volume?.path, vol != "/", rv.volumeIsInternal != true, rv.volumeIsLocal == true else { continue }
+                need.insert(vol)
+            }
+        }
+        for (vol, fd) in holds where !need.contains(vol) {
+            Darwin.close(fd)
+            holds[vol] = nil
+        }
+        for vol in need where holds[vol] == nil {
+            let fd = Darwin.open(vol, O_RDONLY | O_DIRECTORY)
+            if fd >= 0 { holds[vol] = fd }
+        }
     }
 
     // MARK: integrity and duplicates
