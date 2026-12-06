@@ -3,6 +3,15 @@
   <channel>
     <title>Stowmap</title>
     <item>
+      <title>Version 1.10</title>
+      <pubDate>Sun, 06 Dec 2026 16:38:08 GMT</pubDate>
+      <sparkle:version>1.10</sparkle:version>
+      <sparkle:shortVersionString>1.10</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>New Queue screen. Drag to reorder the queue; proxies, dailies and JPEGs wait behind the copies. Two cards can copy to one fast SSD at the same time. Try Again for copies that didn&#x27;t finish, plus one automatic retry, even when a card comes back under another name. Finder can&#x27;t eject a drive a job still needs. Eject drives when done. Offload button on card notifications.</p>]]></description>
+      <enclosure url="https://github.com/troymeekhof/stowmap/releases/download/v1.10/Stowmap-1.10.zip" type="application/octet-stream" sparkle:edSignature="s7yItupoD2JIUFwtsCpMsqdcVcTAvirbw9eMA00YBIimWAiN+N0pfOK4gAD1QBd5evuEEWtPVLm1yc7q9rUrCQ==" length="8248442" />
+    </item>
+    <item>
       <title>Version 1.9.2</title>
       <pubDate>Thu, 03 Dec 2026 15:43:42 GMT</pubDate>
       <sparkle:version>1.9.2</sparkle:version>
