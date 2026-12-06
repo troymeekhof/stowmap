@@ -64,6 +64,8 @@ struct QueueJob: Identifiable {
     var minSize: Int64 = 0
     var dailies = DailiesSettings()     // dailies jobs: look, burn-ins and the resolved output folder
     var isExternal: Bool { kind == .integrity || kind == .duplicates || kind == .proxies || kind == .photos || kind == .dailies }
+    /// Proxies, JPEGs and dailies: they read the copy on the destination, not the card.
+    var isRender: Bool { kind == .proxies || kind == .photos || kind == .dailies }
 
     var isFinished: Bool { state == .done || state == .attention || state == .stopped }
 }
@@ -529,6 +531,19 @@ final class TransferModel: ObservableObject {
 
     @Published var mode = 0                               // the new-job form: 0 copy, 1 check a copy
     @Published var showQueue = true                       // the queue column
+    /// Proxies, JPEGs and dailies wait behind the copies, so every card is offloaded first.
+    @Published var rendersLast: Bool = UserDefaults.standard.object(forKey: "queueRendersLast") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(rendersLast, forKey: "queueRendersLast")
+            if rendersLast { sortRendersLast(); advance() }
+        }
+    }
+    /// Eject each drive once the last job in the queue that uses it is done.
+    @Published var ejectWhenDone: Bool = UserDefaults.standard.bool(forKey: "queueEjectWhenDone") {
+        didSet { UserDefaults.standard.set(ejectWhenDone, forKey: "queueEjectWhenDone") }
+    }
+    /// Drives used in this queue run: their volumes, and whether every job on them ended done.
+    private var driveUse: [String: (volumes: Set<String>, clean: Bool, names: [String])] = [:]
 
     // Copy: setup (the next job being put together; editable while others run)
     @Published private(set) var sources: [SourceItem] = []
@@ -635,7 +650,14 @@ final class TransferModel: ObservableObject {
             for i in queue.indices { queue[i].counted = false }
             inspectID = nil
         }
-        queue.append(job)
+        if rendersLast && !job.isRender && job.state == .waiting {
+            // Before the run of waiting proxies/JPEGs/dailies at the end of the queue.
+            var at = queue.count
+            while at > 0, queue[at - 1].state == .waiting, queue[at - 1].isRender { at -= 1 }
+            queue.insert(job, at: at)
+        } else {
+            queue.append(job)
+        }
         showQueue = true
         if wasIdle && !job.isExternal { inspectID = job.id }
         advance()
@@ -724,6 +746,7 @@ final class TransferModel: ObservableObject {
             self.settlePhotos(after: id, state: state)
             self.settleDailies(after: id, state: state)
             self.advance()
+            self.releaseDrives(of: id)
         }
         runs[id] = run
         DockProgress.set(queueFraction, for: "copy")
@@ -798,6 +821,7 @@ final class TransferModel: ObservableObject {
         lastFinishedID = id
         refreshQueue()
         advance()
+        releaseDrives(of: id)
     }
 
     func waiting(_ kind: QueueJob.Kind) -> Int { queue.filter { $0.kind == kind && $0.state == .waiting }.count }
@@ -834,6 +858,95 @@ final class TransferModel: ObservableObject {
         let job = queue.remove(at: i)
         queue.insert(job, at: first)
         advance()
+    }
+
+    /// Drag and drop: puts a waiting job just above another waiting job.
+    func moveWaiting(_ id: UUID, before target: UUID) {
+        guard id != target,
+              let from = queue.firstIndex(where: { $0.id == id }), queue[from].state == .waiting,
+              queue.contains(where: { $0.id == target && $0.state == .waiting }) else { return }
+        let job = queue.remove(at: from)
+        let t = queue.firstIndex(where: { $0.id == target }) ?? from
+        queue.insert(job, at: t)
+        advance()
+    }
+
+    /// Drag and drop onto the end of the queue.
+    func moveWaitingToEnd(_ id: UUID) {
+        guard let from = queue.firstIndex(where: { $0.id == id }), queue[from].state == .waiting else { return }
+        queue.append(queue.remove(at: from))
+        advance()
+    }
+
+    /// Moves every waiting proxies/JPEGs/dailies job behind the waiting copies and checks, keeping each group's order.
+    func sortRendersLast() {
+        let slots = queue.indices.filter { queue[$0].state == .waiting }
+        let waiting = slots.map { queue[$0] }
+        let sorted = waiting.filter { !$0.isRender } + waiting.filter(\.isRender)
+        for (slot, job) in zip(slots, sorted) { queue[slot] = job }
+    }
+
+    var hasWaitingRenders: Bool { queue.contains { $0.state == .waiting && $0.isRender } }
+
+    // MARK: eject when done
+
+    private func paths(of job: QueueJob) -> [String] {
+        var p = job.sources.map(\.path) + job.dests.map(\.path) + job.roots
+        if job.kind == .check { p += [job.original, job.copy] }
+        return p.filter { !$0.isEmpty }
+    }
+
+    /// After a job ends: notes the drives it used, and ejects each one no other unfinished job needs,
+    /// when "eject when done" is on and every job that used it ended done.
+    private func releaseDrives(of id: UUID) {
+        guard let job = queue.first(where: { $0.id == id }) else { return }
+        let boot = Hardware.deviceKey(forPath: "/")
+        for path in paths(of: job) {
+            let key = Hardware.deviceKey(forPath: path)
+            guard key.hasPrefix("disk:"), key != boot,
+                  let rv = try? URL(fileURLWithPath: path).resourceValues(forKeys: [.volumeURLKey, .volumeIsInternalKey, .volumeNameKey]),
+                  let vol = rv.volume?.path, vol != "/", rv.volumeIsInternal != true else { continue }
+            var use = driveUse[key] ?? (volumes: [], clean: true, names: [])
+            use.volumes.insert(vol)
+            if let n = rv.volumeName, !use.names.contains(n) { use.names.append(n) }
+            driveUse[key] = use
+        }
+        for key in job.devices where driveUse[key] != nil {
+            let open = queue.contains { !$0.isFinished && $0.devices.contains(key) }
+            if job.state != .done { driveUse[key]?.clean = false }
+            if open { continue }
+            guard let use = driveUse.removeValue(forKey: key), ejectWhenDone else { continue }
+            let name = TransferModel.listNames(use.names)
+            guard use.clean else {
+                OffloadNotifier.post("\(name) stays in: a job that used it needs attention or was stopped.")
+                continue
+            }
+            for vol in use.volumes where FileManager.default.fileExists(atPath: vol) {
+                FileManager.default.unmountVolume(at: URL(fileURLWithPath: vol), options: [.allPartitionsAndEjectDisk]) { error in
+                    Task { @MainActor in
+                        if error == nil {
+                            OffloadNotifier.post("\(name) is done and ejected.")
+                        } else {
+                            // An offload preset may have ejected it a moment earlier; only speak up if it's still there.
+                            try? await Task.sleep(nanoseconds: 1_500_000_000)
+                            if FileManager.default.fileExists(atPath: vol) {
+                                OffloadNotifier.post("\(name) is done but couldn't be ejected. Something may still be using it.")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if !isBusy && !queue.contains(where: { $0.state == .waiting }) { driveUse = [:] }
+    }
+
+    static func listNames(_ names: [String]) -> String {
+        switch names.count {
+        case 0: return "The drive"
+        case 1: return names[0]
+        case 2: return "\(names[0]) and \(names[1])"
+        default: return names.dropLast().joined(separator: ", ") + " and " + (names.last ?? "")
+        }
     }
 
     func canMove(_ id: UUID, up: Bool) -> Bool {

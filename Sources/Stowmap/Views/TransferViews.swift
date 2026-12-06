@@ -1332,6 +1332,8 @@ private struct JobDetail: View {
 struct QueueColumn: View {
     @EnvironmentObject var transfer: TransferModel
     @EnvironmentObject var model: AppModel
+    @State private var dropTarget: UUID?
+    private let endID = UUID()
 
     var body: some View {
         let busy = transfer.isBusy
@@ -1370,13 +1372,71 @@ struct QueueColumn: View {
                 } else {
                     ScrollView {
                         VStack(spacing: 4) {
-                            ForEach(transfer.queue) { job in row(job) }
+                            ForEach(transfer.queue) { job in
+                                if job.state == .waiting {
+                                    row(job)
+                                        .overlay(alignment: .top) {
+                                            if dropTarget == job.id {
+                                                Capsule().fill(Theme.cyan).frame(height: 2).offset(y: -3)
+                                            }
+                                        }
+                                        .draggable(job.id.uuidString) {
+                                            Text(job.title).font(.system(size: 12, weight: .semibold))
+                                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                                .background(RoundedRectangle(cornerRadius: 8).fill(Color.black.opacity(0.7)))
+                                        }
+                                        .dropDestination(for: String.self) { items, _ in
+                                            guard let raw = items.first, let id = UUID(uuidString: raw) else { return false }
+                                            transfer.moveWaiting(id, before: job.id)
+                                            return true
+                                        } isTargeted: { on in
+                                            if on { dropTarget = job.id } else if dropTarget == job.id { dropTarget = nil }
+                                        }
+                                } else {
+                                    row(job)
+                                }
+                            }
+                            if transfer.waitingCount > 1 {
+                                // Drop here to send a job to the end.
+                                Color.clear.frame(maxWidth: .infinity).frame(height: 28).contentShape(Rectangle())
+                                    .overlay(alignment: .top) {
+                                        if dropTarget == endID { Capsule().fill(Theme.cyan).frame(height: 2) }
+                                    }
+                                    .dropDestination(for: String.self) { items, _ in
+                                        guard let raw = items.first, let id = UUID(uuidString: raw) else { return false }
+                                        transfer.moveWaitingToEnd(id)
+                                        return true
+                                    } isTargeted: { on in
+                                        if on { dropTarget = endID } else if dropTarget == endID { dropTarget = nil }
+                                    }
+                            }
                         }
+                        .animation(.easeOut(duration: 0.15), value: transfer.queue.map(\.id))
                     }
                 }
+                options
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+    }
+
+    /// Queue-wide choices, kept between launches.
+    private var options: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Divider().opacity(0.5)
+            Toggle(isOn: $transfer.rendersLast) {
+                Text("Proxies, dailies & JPEGs last")
+            }
+            .help("Renders wait behind every copy and check, so each card is offloaded first. Drag any job to change the order.")
+            Toggle(isOn: $transfer.ejectWhenDone) {
+                Text("Eject drives when done")
+            }
+            .help("Each drive is ejected once the last job in the queue that uses it is done. A drive stays in if a job on it needs attention or was stopped. Never ejects this Mac's own disk or network shares.")
+        }
+        .toggleStyle(.checkbox)
+        .font(.system(size: 11.5))
+        .foregroundStyle(Theme.textSecondary)
+        .padding(.horizontal, 4)
     }
 
     private var status: String {
@@ -1392,6 +1452,11 @@ struct QueueColumn: View {
         let tint = color(job.state)
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 7) {
+                if job.state == .waiting {
+                    Image(systemName: "line.3.horizontal").font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(Theme.textSecondary.opacity(0.7)).frame(width: 10)
+                        .help("Drag to change the order")
+                }
                 Image(systemName: symbol(job)).font(.system(size: 11, weight: .semibold)).foregroundStyle(tint).frame(width: 14)
                 Text(job.title).font(.system(size: 12, weight: .semibold)).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 4)
@@ -1508,3 +1573,5 @@ struct QueueColumn: View {
         }
     }
 }
+
+
