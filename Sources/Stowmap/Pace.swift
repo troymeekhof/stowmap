@@ -10,6 +10,8 @@ struct DeviceClass: Sendable {
     let label: String        // "a USB 3 SSD", "a 1 Gb/s network link"
     let mbps: Double         // large-file MB/s it should sustain
     let filesPerSecond: Double   // folder listing rate it should manage while mapping
+    /// Solid-state with no seek penalty: several jobs can share it while their total stays under `mbps`.
+    var shareable = false
 }
 
 enum Hardware {
@@ -130,23 +132,23 @@ enum Hardware {
             let speed = (property(service, "Device Speed") as? NSNumber)?.intValue
             if speed == 2 { return DeviceClass(label: "a USB 2 connection", mbps: 35, filesPerSecond: 800) }
             if spinning { return DeviceClass(label: "a USB hard drive", mbps: 110, filesPerSecond: 800) }
-            if let speed, speed >= 4 { return DeviceClass(label: "a 10 Gb/s USB SSD", mbps: 650, filesPerSecond: 8000) }
-            return DeviceClass(label: "a USB 3 SSD", mbps: 350, filesPerSecond: 8000)
+            if let speed, speed >= 4 { return DeviceClass(label: "a 10 Gb/s USB SSD", mbps: 650, filesPerSecond: 8000, shareable: true) }
+            return DeviceClass(label: "a USB 3 SSD", mbps: 350, filesPerSecond: 8000, shareable: true)
         }
         if interconnect.contains("secure digital") {
             return DeviceClass(label: "an SD card", mbps: 60, filesPerSecond: 800)
         }
         if spinning { return DeviceClass(label: "a hard drive", mbps: 120, filesPerSecond: 800) }
         if interconnect.contains("thunderbolt") {
-            return DeviceClass(label: "a Thunderbolt SSD", mbps: 900, filesPerSecond: 15000)
+            return DeviceClass(label: "a Thunderbolt SSD", mbps: 900, filesPerSecond: 15000, shareable: true)
         }
         if interconnect.contains("sata") {
-            return DeviceClass(label: "a SATA SSD", mbps: 380, filesPerSecond: 10000)
+            return DeviceClass(label: "a SATA SSD", mbps: 380, filesPerSecond: 10000, shareable: true)
         }
         if interconnect.contains("pci") || interconnect.contains("fabric") || interconnect.contains("nvme") {
-            return DeviceClass(label: "an internal SSD", mbps: 1200, filesPerSecond: 20000)
+            return DeviceClass(label: "an internal SSD", mbps: 1200, filesPerSecond: 20000, shareable: true)
         }
-        return solid ? DeviceClass(label: "an SSD", mbps: 350, filesPerSecond: 8000) : nil
+        return solid ? DeviceClass(label: "an SSD", mbps: 350, filesPerSecond: 8000, shareable: true) : nil
     }
 }
 

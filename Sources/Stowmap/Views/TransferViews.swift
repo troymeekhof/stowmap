@@ -1365,7 +1365,7 @@ struct QueueColumn: View {
                         .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4)
                 }
                 if transfer.queue.isEmpty {
-                    Text("Jobs you start appear here. Jobs on separate drives run at the same time; jobs that share a drive or the network take turns.")
+                    Text("Jobs you start appear here. Jobs on separate drives run at the same time, and so do jobs sharing an SSD fast enough for both. Jobs on the same hard drive, card or network take turns.")
                         .font(.system(size: 11.5)).foregroundStyle(Theme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 4).padding(.top, 2)
                     Spacer(minLength: 0)

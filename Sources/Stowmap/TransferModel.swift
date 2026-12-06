@@ -510,8 +510,13 @@ final class TransferModel: ObservableObject {
         var name: String { (path as NSString).lastPathComponent }
     }
 
-    /// Jobs on separate hardware run together, up to this many.
-    static let maxTogether = 3
+    /// Jobs run together, up to this many: on separate drives, or sharing an SSD that has bandwidth to spare.
+    static let maxTogether = 4
+    /// Share of an SSD's usual rate the jobs on it may add up to before the next one waits.
+    static let shareHeadroom = 0.85
+    /// What each drive in the queue can sustain (bytes/s) and whether jobs may share it. nil: unknown, never shared.
+    private var driveCaps: [String: (rate: Double, shareable: Bool)?] = [:]
+    private var lastAdvance = Date.distantPast
 
     /// Work another screen runs (Integrity, Duplicates) but this queue schedules.
     struct Runner {
@@ -638,7 +643,42 @@ final class TransferModel: ObservableObject {
         // A duplicate search mostly reads Stowmap's own maps, with small reads here and there,
         // so it doesn't hold any drive. An integrity check reads its folders end to end.
         if job.kind == .integrity || job.kind == .proxies || job.kind == .photos || job.kind == .dailies { paths += job.roots }
-        return Set(paths.map { Hardware.deviceKey(forPath: $0) })
+        var keys = Set<String>()
+        for path in paths {
+            let key = Hardware.deviceKey(forPath: path)
+            keys.insert(key)
+            if driveCaps[key] == nil {
+                driveCaps[key] = .some(Hardware.expected(forPath: path).map { (rate: $0.mbps * 1_000_000, shareable: $0.shareable && key.hasPrefix("disk:")) })
+            }
+        }
+        return keys
+    }
+
+    /// Bytes per second a job pushes through each of its drives: measured once it runs, otherwise
+    /// estimated from the slowest drive it uses (it can't go faster than that).
+    private func demand(of job: QueueJob) -> Double {
+        if job.state == .running {
+            let live = runs[job.id]?.liveSpeed ?? external[job.id]?.speed ?? 0
+            let elapsed = job.startedAt.map { Date().timeIntervalSince($0) } ?? 0
+            if live > 0 && elapsed > 8 { return live * 1.15 }
+        }
+        let rates = job.devices.compactMap { driveCaps[$0] ?? nil }.map(\.rate)
+        let slowest = rates.min() ?? .infinity
+        // Renders are held back by decoding and encoding more than by the drive.
+        if job.isRender { return min(slowest, 250_000_000) }
+        return slowest
+    }
+
+    /// The drives that stop a waiting job from starting now (empty: it can start).
+    private func blockers(for job: QueueJob, load: [String: Double]) -> Set<String> {
+        var out = Set<String>()
+        let need = demand(of: job)
+        for d in job.devices {
+            guard let used = load[d] else { continue }
+            guard let cap = driveCaps[d] ?? nil, cap.shareable, need.isFinite,
+                  used + need <= cap.rate * Self.shareHeadroom else { out.insert(d); continue }
+        }
+        return out
     }
 
     private func enqueue(_ job: QueueJob) {
@@ -663,11 +703,15 @@ final class TransferModel: ObservableObject {
         advance()
     }
 
-    /// Starts every waiting job whose drives are free. A job never jumps ahead of an earlier one
-    /// that is waiting for the same drive.
+    /// Starts every waiting job that fits: its drives are free, or they're SSDs with bandwidth to spare for it.
+    /// A job never jumps ahead of an earlier waiting one on the drive that's holding that one up.
     private func advance() {
-        var inUse = Set<String>()
-        for j in queue where j.state == .running { inUse.formUnion(j.devices) }
+        lastAdvance = Date()
+        var load: [String: Double] = [:]
+        for j in queue where j.state == .running {
+            let need = demand(of: j)
+            for d in j.devices { load[d, default: 0] += need.isFinite ? need : .greatestFiniteMagnitude / 8 }
+        }
         var held = Set<String>()
         var active = runs.count + external.count
         // Integrity and Duplicates each show one job at a time, so a second waits for the first.
@@ -679,13 +723,16 @@ final class TransferModel: ObservableObject {
             let d = queue[i].devices
             let kind = queue[i].kind
             let kindFree = !queue[i].isExternal || (!busyKinds.contains(kind) && !heldKinds.contains(kind))
-            if active < Self.maxTogether && kindFree && d.isDisjoint(with: inUse) && d.isDisjoint(with: held) {
-                inUse.formUnion(d)
+            let blocked = blockers(for: queue[i], load: load)
+            if active < Self.maxTogether && kindFree && blocked.isEmpty && d.isDisjoint(with: held) {
+                let need = demand(of: queue[i])
+                for k in d { load[k, default: 0] += need.isFinite ? need : .greatestFiniteMagnitude / 8 }
                 active += 1
                 if queue[i].isExternal { busyKinds.insert(kind) }
                 start(i)
             } else {
-                held.formUnion(d)
+                // Hold only the drives that are short, so a later job on other drives (or on spare SSD bandwidth) still goes.
+                held.formUnion(blocked)
                 if queue[i].isExternal { heldKinds.insert(kind) }
             }
         }
@@ -755,6 +802,8 @@ final class TransferModel: ObservableObject {
 
     private func refreshQueue() {
         guard queueStarted != nil else { return }
+        // Measured speeds settle a few seconds in; a waiting job may now fit beside the running ones.
+        if Date().timeIntervalSince(lastAdvance) > 5, queue.contains(where: { $0.state == .waiting }) { advance() }
         let f = queueFraction
         DockProgress.set(f, for: "copy")
         queueETA = ETA.text(queueSecondsLeft())
@@ -788,7 +837,8 @@ final class TransferModel: ObservableObject {
                 work = Double(copy.bytes) / 2 / r            // proxies of a card take about as long as reading it once
             }
             guard let w = work ?? typical else { return nil }
-            var start = j.devices.map { busyUntil[$0] ?? 0 }.max() ?? 0
+            // SSDs with bandwidth to spare are shared, so only the other drives make a job wait its turn.
+            var start = j.devices.filter { !((driveCaps[$0] ?? nil)?.shareable ?? false) }.map { busyUntil[$0] ?? 0 }.max() ?? 0
             if let a = j.after, let e = endOf[a] { start = max(start, e) }
             let end = start + w
             for d in j.devices { busyUntil[d] = end }
