@@ -590,6 +590,10 @@ final class TransferModel: ObservableObject {
     @Published private(set) var runs: [UUID: JobRun] = [:]   // the jobs running now
     @Published var inspectID: UUID?                        // the job shown in full; nil shows the new-job form
     @Published private(set) var queueETA: String?
+    /// The whole queue run's speed (MB/s), one sample a second, thinned as it grows (the Queue screen's graph).
+    @Published private(set) var queueGraph: [Double] = []
+    private var lastGraphSample = Date.distantPast
+    var queueStartedAt: Date? { queueStarted }
     private var lastFinishedID: UUID?
     private var queueStarted: Date?
 
@@ -759,7 +763,7 @@ final class TransferModel: ObservableObject {
     }
 
     private func start(_ i: Int) {
-        if queueStarted == nil { queueStarted = Date() }
+        if queueStarted == nil { queueStarted = Date(); queueGraph = [] }
         queue[i].state = .running
         queue[i].startedAt = Date()
         queue[i].counted = true
@@ -820,6 +824,13 @@ final class TransferModel: ObservableObject {
         // Measured speeds settle a few seconds in; a waiting job may now fit beside the running ones.
         if Date().timeIntervalSince(lastAdvance) > 5, queue.contains(where: { $0.state == .waiting }) { advance() }
         let f = queueFraction
+        if Date().timeIntervalSince(lastGraphSample) >= 1 {
+            lastGraphSample = Date()
+            queueGraph.append(totalSpeed / 1_000_000)
+            if queueGraph.count > 600 {
+                queueGraph = stride(from: 0, to: queueGraph.count - 1, by: 2).map { (queueGraph[$0] + queueGraph[$0 + 1]) / 2 }
+            }
+        }
         DockProgress.set(f, for: "copy")
         queueETA = ETA.text(queueSecondsLeft())
     }

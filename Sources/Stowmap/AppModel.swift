@@ -473,7 +473,7 @@ final class AppModel: ObservableObject {
     }
 
     /// What the main area shows: one drive's map, search results, or duplicates.
-    enum Pane { case drive, search, duplicates, copy, proxies, integrity, driveTest }
+    enum Pane { case drive, search, duplicates, copy, proxies, integrity, driveTest, queue }
     @Published var pane: Pane = .drive
     /// Asks before erasing items on a volume that has no Trash.
     @Published var deletePrompt = false

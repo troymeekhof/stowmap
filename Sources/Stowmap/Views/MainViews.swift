@@ -33,6 +33,8 @@ struct ContentView: View {
                     ProxiesView().transition(.opacity)
                 case .driveTest:
                     TestDriveView().transition(.opacity)
+                case .queue:
+                    QueueBoardView().transition(.opacity)
                 case .drive:
                     if let session = model.selected {
                         DetailView(session: session)
@@ -104,6 +106,10 @@ struct TopTabs: View {
                  status: "Integrity: " + integrity.statusLine) { model.pane = .integrity }
             item("Test Drive", "speedometer", selected: model.pane == .driveTest,
                  busy: false, fraction: nil, status: "Speed and health of any drive") { model.pane = .driveTest }
+            group("Activity").padding(.top, 14)
+            item("Queue", "list.bullet.rectangle.portrait.fill", selected: model.pane == .queue,
+                 busy: transfer.isBusy, fraction: transfer.isBusy ? transfer.queueFraction : nil,
+                 status: "Every copy, check and render in one place") { model.pane = .queue }
             Spacer(minLength: 0)
         }
         .padding(.top, 46)      // clear of the window's close, minimise and zoom buttons
