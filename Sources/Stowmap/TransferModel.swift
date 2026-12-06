@@ -518,6 +518,9 @@ final class TransferModel: ObservableObject {
     /// What each drive in the queue can sustain (bytes/s) and whether jobs may share it. nil: unknown, never shared.
     private var driveCaps: [String: (rate: Double, shareable: Bool)?] = [:]
     private var lastAdvance = Date.distantPast
+    /// "NINJAV" for a waiting job held up by that drive (shown in its row).
+    @Published private(set) var waitReason: [UUID: String] = [:]
+    private var driveNames: [String: String] = [:]
 
     /// Work another screen runs (Integrity, Duplicates) but this queue schedules.
     struct Runner {
@@ -661,6 +664,9 @@ final class TransferModel: ObservableObject {
         for path in paths {
             let key = Hardware.deviceKey(forPath: path)
             keys.insert(key)
+            if driveNames[key] == nil {
+                driveNames[key] = key == "network" ? "the network" : OffloadAutomation.driveName(path)
+            }
             if driveCaps[key] == nil {
                 driveCaps[key] = .some(Hardware.expected(forPath: path).map { (rate: $0.mbps * 1_000_000, shareable: $0.shareable && key.hasPrefix("disk:")) })
             }
@@ -670,6 +676,22 @@ final class TransferModel: ObservableObject {
 
     /// Bytes per second a job pushes through each of its drives: measured once it runs, otherwise
     /// estimated from the slowest drive it uses (it can't go faster than that).
+    private func measured(_ job: QueueJob) -> Bool {
+        guard job.state == .running else { return false }
+        let live = runs[job.id]?.liveSpeed ?? external[job.id]?.speed ?? 0
+        let elapsed = job.startedAt.map { Date().timeIntervalSince($0) } ?? 0
+        return live > 0 && elapsed > 8
+    }
+
+    /// What a job counts for on one drive. A guess (not yet measured) counts for at most a quarter of a shared SSD:
+    /// card readers report themselves like SSDs, so the guess is often far above what a card really reads.
+    private func load(of job: QueueJob, on d: String) -> Double {
+        let need = demand(of: job)
+        if measured(job) { return need }
+        guard let cap = driveCaps[d] ?? nil, cap.shareable else { return need.isFinite ? need : .greatestFiniteMagnitude / 8 }
+        return min(need.isFinite ? need : cap.rate, cap.rate * 0.25)
+    }
+
     private func demand(of job: QueueJob) -> Double {
         if job.state == .running {
             let live = runs[job.id]?.liveSpeed ?? external[job.id]?.speed ?? 0
@@ -686,11 +708,10 @@ final class TransferModel: ObservableObject {
     /// The drives that stop a waiting job from starting now (empty: it can start).
     private func blockers(for job: QueueJob, load: [String: Double]) -> Set<String> {
         var out = Set<String>()
-        let need = demand(of: job)
         for d in job.devices {
             guard let used = load[d] else { continue }
-            guard let cap = driveCaps[d] ?? nil, cap.shareable, need.isFinite,
-                  used + need <= cap.rate * Self.shareHeadroom else { out.insert(d); continue }
+            guard let cap = driveCaps[d] ?? nil, cap.shareable,
+                  used + self.load(of: job, on: d) <= cap.rate * Self.shareHeadroom else { out.insert(d); continue }
         }
         return out
     }
@@ -726,8 +747,7 @@ final class TransferModel: ObservableObject {
         lastAdvance = Date()
         var load: [String: Double] = [:]
         for j in queue where j.state == .running {
-            let need = demand(of: j)
-            for d in j.devices { load[d, default: 0] += need.isFinite ? need : .greatestFiniteMagnitude / 8 }
+            for d in j.devices { load[d, default: 0] += self.load(of: j, on: d) }
         }
         var held = Set<String>()
         var active = runs.count + external.count
@@ -742,12 +762,13 @@ final class TransferModel: ObservableObject {
             let kindFree = !queue[i].isExternal || (!busyKinds.contains(kind) && !heldKinds.contains(kind))
             let blocked = blockers(for: queue[i], load: load)
             if active < Self.maxTogether && kindFree && blocked.isEmpty && d.isDisjoint(with: held) {
-                let need = demand(of: queue[i])
-                for k in d { load[k, default: 0] += need.isFinite ? need : .greatestFiniteMagnitude / 8 }
+                for k in d { load[k, default: 0] += self.load(of: queue[i], on: k) }
+                waitReason[queue[i].id] = nil
                 active += 1
                 if queue[i].isExternal { busyKinds.insert(kind) }
                 start(i)
             } else {
+                waitReason[queue[i].id] = blocked.isEmpty ? nil : TransferModel.listNames(blocked.map { driveNames[$0] ?? "a drive" }.sorted())
                 // Hold only the drives that are short, so a later job on other drives (or on spare SSD bandwidth) still goes.
                 held.formUnion(blocked)
                 if queue[i].isExternal { heldKinds.insert(kind) }

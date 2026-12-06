@@ -1553,7 +1553,9 @@ struct QueueColumn: View {
 
     private func line(_ job: QueueJob) -> String {
         switch job.state {
-        case .waiting: return "Waiting  ·  " + job.detail
+        case .waiting:
+            if let why = transfer.waitReason[job.id] { return "Waiting for \(why)  ·  " + job.detail }
+            return "Waiting  ·  " + job.detail
         case .running:
             if let ext = transfer.external[job.id] {
                 return ext.line.isEmpty ? Fmt.pct(job.fraction) : ext.line

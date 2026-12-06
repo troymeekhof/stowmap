@@ -238,6 +238,7 @@ struct QueueBoardView: View {
         if let a = job.after, let copy = transfer.queue.first(where: { $0.id == a }), !copy.isFinished {
             return "after \(copy.title)  ·  " + job.detail
         }
+        if let why = transfer.waitReason[job.id] { return "for \(why)  ·  " + job.detail }
         return job.detail
     }
 
