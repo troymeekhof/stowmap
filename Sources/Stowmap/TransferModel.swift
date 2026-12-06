@@ -828,7 +828,16 @@ final class TransferModel: ObservableObject {
             lastGraphSample = Date()
             queueGraph.append(totalSpeed / 1_000_000)
             if queueGraph.count > 600 {
-                queueGraph = stride(from: 0, to: queueGraph.count - 1, by: 2).map { (queueGraph[$0] + queueGraph[$0 + 1]) / 2 }
+                let g = queueGraph
+                var half: [Double] = []
+                half.reserveCapacity(g.count / 2)
+                var k = 0
+                while k + 1 < g.count {
+                    let pair: Double = g[k] + g[k + 1]
+                    half.append(pair / 2)
+                    k += 2
+                }
+                queueGraph = half
             }
         }
         DockProgress.set(f, for: "copy")

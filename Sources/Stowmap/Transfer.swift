@@ -610,6 +610,12 @@ final class TransferEngine: @unchecked Sendable {
         if readTotal != e.size {
             // The file changed size while it was being read; keep the progress totals honest.
             update { $0.copiedBytes += e.size - readTotal }
+            // Never call a copy whole when fewer bytes came off the source than the source holds now.
+            var now = stat()
+            if stat(e.source, &now) == 0, Int64(now.st_size) != readTotal {
+                abandon("Read \(Fmt.bytes(readTotal)) of \(Fmt.bytes(Int64(now.st_size))) from the source; the card or cable may have dropped out")
+                return
+            }
         }
         let sourceHash = hasher.hex()
         result.hash = sourceHash
