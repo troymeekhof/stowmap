@@ -187,27 +187,52 @@ final class DailiesMaker: @unchecked Sendable {
             weights.append(d.isFinite && d > 0 ? d : 1)
         }
         let total = max(0.0001, weights.reduce(0, +))
-        var before = 0.0
-        for (i, clip) in clips.enumerated() {
-            if isCancelled { break }
-            let w = i < weights.count ? weights[i] : 1
-            update {
-                $0.clipIndex = i
-                $0.clipName = (clip as NSString).lastPathComponent
-                $0.clipFraction = 0
-                $0.overall = before / total
-            }
-            let base = before
-            let r = makeOne(clip) { [weak self] f in
-                self?.update {
-                    $0.clipFraction = min(1, max(0, f))
-                    $0.overall = min(1, (base + w * min(1, max(0, f))) / total)
+        // Several clips at once, like proxies: decode, look, burn-ins and H.264 encode each have their own
+        // hardware, and one clip alone leaves most of it idle.
+        let lanes = max(1, min(clips.count, ProxyMaker.lanes(for: clips)))
+        let tally = NSLock()
+        var next = 0
+        var finishedWeight = 0.0
+        var partial: [Int: Double] = [:]
+        func overall() -> Double {
+            var sum = finishedWeight
+            for (i, f) in partial { sum += (i < weights.count ? weights[i] : 1) * f }
+            return min(1, sum / total)
+        }
+        DispatchQueue.concurrentPerform(iterations: lanes) { _ in
+            while true {
+                tally.lock()
+                if isCancelled || next >= clips.count { tally.unlock(); return }
+                let i = next
+                next += 1
+                partial[i] = 0
+                tally.unlock()
+                let clip = clips[i]
+                let w = i < weights.count ? weights[i] : 1
+                update {
+                    $0.clipIndex = i
+                    $0.clipName = (clip as NSString).lastPathComponent
+                    $0.clipFraction = 0
                 }
+                let r = makeOne(clip) { [weak self] f in
+                    tally.lock()
+                    partial[i] = min(1, max(0, f))
+                    let o = overall()
+                    tally.unlock()
+                    self?.update {
+                        $0.clipFraction = min(1, max(0, f))
+                        $0.overall = o
+                    }
+                }
+                lock.lock(); done.append(r); lock.unlock()
+                tally.lock()
+                partial[i] = nil
+                finishedWeight += w
+                let o = overall()
+                tally.unlock()
+                update { $0.overall = o }
+                if r.outcome == .stopped { return }
             }
-            lock.lock(); done.append(r); lock.unlock()
-            before += w
-            update { $0.clipFraction = 1; $0.overall = min(1, before / total) }
-            if r.outcome == .stopped { break }
         }
         // Leave no empty folder we made ourselves.
         if !folderExisted, let left = try? fm.contentsOfDirectory(atPath: folder), left.isEmpty {
@@ -223,6 +248,8 @@ final class DailiesMaker: @unchecked Sendable {
     }
 
     private static let cantRead = "macOS can't read"
+    private static let names = NSLock()
+    private static var taken = Set<String>()
 
     private func makeOne(_ clip: String, progress: @escaping (Double) -> Void) -> DailyResult {
         let ext = (clip as NSString).pathExtension.lowercased()
@@ -233,7 +260,18 @@ final class DailiesMaker: @unchecked Sendable {
         do { try fm.createDirectory(atPath: folder, withIntermediateDirectories: true) } catch {
             return DailyResult(clip: clip, outcome: .failed, note: "Couldn't make the output folder (\(error.localizedDescription))")
         }
-        let planned = Self.freeName(for: clip, in: folder)
+        // Two lanes must never pick the same name (clips called the same in different folders).
+        Self.names.lock()
+        var planned = Self.freeName(for: clip, in: folder)
+        var bump = 2
+        while Self.taken.contains(planned) {
+            let base = ((clip as NSString).lastPathComponent as NSString).deletingPathExtension
+            planned = (folder as NSString).appendingPathComponent("\(base) \(bump).mp4")
+            bump += 1
+        }
+        Self.taken.insert(planned)
+        Self.names.unlock()
+        defer { Self.names.lock(); Self.taken.remove(planned); Self.names.unlock() }
         let temp = Self.tempPath(for: planned)
         try? fm.removeItem(atPath: temp)
         let outcome = encode(clip, to: temp, progress: progress)

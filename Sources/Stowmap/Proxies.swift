@@ -327,8 +327,9 @@ final class ProxyMaker: @unchecked Sendable {
     static func lanes(for clips: [String]) -> Int {
         guard clips.count > 1 else { return 1 }
         let fast = clips.first.flatMap { Hardware.expected(forPath: $0) }.map { $0.mbps >= 300 } ?? false
-        let byCores = max(1, ProcessInfo.processInfo.activeProcessorCount / 3)
-        return max(1, min(clips.count, fast ? 3 : 2, byCores))
+        // Each lane decodes, scales and encodes on its own; the media engines and GPU take several at once.
+        let byCores = max(1, ProcessInfo.processInfo.activeProcessorCount / 2)
+        return max(1, min(clips.count, fast ? 4 : 2, byCores))
     }
 
     /// Shared between the writer callbacks and the thread waiting on them.
