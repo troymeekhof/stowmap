@@ -10,3 +10,5 @@
 - 2026-12-02: Version 1.9. New Card memory section (safe to format, new files since the last offload) with a new still; Offload section adds camera settings and the contact sheet look; Proxies section becomes Proxies, Dailies & JPEGs with a new Dailies still (the old proxies still is gone); lede, two compare rows, five new FAQ entries and one updated, JSON-LD (description, featureList, FAQPage, softwareVersion 1.9) and llms.txt updated. Offload still re-shot (new copy-form rows). Feature sections after Card memory swap sides to keep the alternation. Videos not re-rendered: none of their scenes shows the changed screens.
 - 2026-12-03: Check a Copy section and still show the Original → Copy strip and which side files are missing from.
 - 2026-12-03: Proxies section notes that two or three clips render at once on fast drives.
+- 2026-12-06: Queue section, FAQ, JSON-LD and llms.txt: drag to reorder, proxies/dailies/JPEGs last, eject drives when done.
+- 2026-12-06: Queue copy: jobs share a fast SSD when it has bandwidth to spare.
