@@ -13,3 +13,4 @@
 - 2026-12-06: Queue section, FAQ, JSON-LD and llms.txt: drag to reorder, proxies/dailies/JPEGs last, eject drives when done.
 - 2026-12-06: Queue copy: jobs share a fast SSD when it has bandwidth to spare.
 - 2026-12-06: Queue screen, Try Again and automatic retry, drives held while needed; FAQ, JSON-LD and llms.txt.
+- 2026-12-06: 1.10.1: waiting jobs name the drive they wait for.
