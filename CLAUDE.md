@@ -111,6 +111,15 @@ Sidebar: search across scanned drives, Duplicates, Copy & Verify, drive list, Sc
     UI: the rail's Proxies screen has three tabs (Proxies for Resolve / Dailies / JPEGs from Raw); title follows the tab.
   - Queue fix: a finished copy now settles its waiting proxies/dailies before `advance()` (before, advance could start
     them first, even after a failed copy, and a duplicate proxies job was queued).
+- 1.10 queue: `advance()` lets jobs share a drive that `Hardware` marks `shareable` (SSDs) while their demand (measured
+  `liveSpeed`×1.15 after 8 s, else the slowest drive's rate; renders 250 MB/s) stays under 85% of its rate; blocked jobs hold
+  only the drives that are short; `maxTogether` 4; re-run every 5 s from `refreshQueue`. Drag to reorder (`moveWaiting(_:before:)`),
+  `rendersLast` (UserDefaults `queueRendersLast`, default on), `ejectWhenDone` (`releaseDrives`, ejects a drive when no unfinished
+  job uses it and every job on it ended done), `autoRetry` + `retry(_:)` (re-queues in place with conflict skip, `locate` finds a
+  card remounted as "NO NAME 1" only when one drive matches; one automatic retry, or on the next mount), `refreshHolds()` keeps an
+  fd open on every local external volume an unfinished job uses (released before `onJobFinished` so presets can eject).
+  Queue screen: Views/QueueBoardView.swift (`Pane.queue`, rail group Activity). Card notifications carry an Offload action.
+  Transfer engine: a read shorter than the source's current size fails the file.
 - Pace.swift: what each drive/link should manage; quiet notes only when a job is well under that.
 - Network shares are listed with `getattrlistbulk` (DirLister.bulk), falling back to readdir + stat.
 - `design/` is the visual source of truth (stageshow-ui mocks; see design/README.md).
