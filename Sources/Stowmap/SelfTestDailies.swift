@@ -83,6 +83,21 @@ enum DailiesTests {
               && (try? fm.attributesOfItem(atPath: path))?[.size] as? Int64 == firstSize,
               "dailies: a second run never overwrites (\(again.first?.output.map { ($0 as NSString).lastPathComponent } ?? again.first?.note ?? "nothing"))")
 
+        // Several at once: three clips with the same name (from three cards) each get their own daily.
+        let multiOut = base + "/dailies/multi"
+        var same: [String] = []
+        for card in ["B001", "C001", "D001"] {
+            let d = base + "/dailies/" + card
+            try? fm.createDirectory(atPath: d, withIntermediateDirectories: true)
+            try? fm.copyItem(atPath: clip, toPath: d + "/C0001.mov")
+            same.append(d + "/C0001.mov")
+        }
+        let multi = DailiesMaker(settings: s, folder: multiOut).run(same)
+        let names = Set(multi.compactMap { $0.output.map { ($0 as NSString).lastPathComponent } })
+        check(multi.count == 3 && multi.allSatisfy { $0.outcome == .made } && names.count == 3
+              && multi.allSatisfy { $0.output.map { fm.fileExists(atPath: $0) } ?? false },
+              "dailies: three clips at once with the same name all get their own daily (\(names.sorted().joined(separator: ", ")))")
+
         // A stop before starting makes nothing; camera raw is skipped with a note.
         let stopOut = base + "/dailies/stopped"
         let stopped = DailiesMaker(settings: s, folder: stopOut)
