@@ -743,19 +743,22 @@ def queue_column(menu=False):
     def row(ic, tint, title, line, bar=None, sel=False, x=True, tone="", extra="", cls=""):
         b = f'<div class="meter work"><i style="width:{bar*100:.0f}%"></i></div>' if bar is not None else ""
         xb = f'<span class="qx">{icon("x")}</span>' if x else ""
-        return (f'<div class="qrow{" on" if sel else ""}{cls}"><div class="q1"><span class="qi" style="color:{tint}">{icon(ic)}</span><b>{title}</b>{xb}</div>'
+        grip = f'<span class="qg">{icon("equals")}</span>' if ic == "clock" else ""
+        return (f'<div class="qrow{" on" if sel else ""}{cls}"><div class="q1">{grip}<span class="qi" style="color:{tint}">{icon(ic)}</span><b>{title}</b>{xb}</div>'
                 f'{b}<div class="ql {tone}">{line}</div>{extra}</div>')
     C, G, A, S = "#40D9FF", "#59E699", "#FFC74D", "rgba(255,255,255,.55)"
+    opts = (f'<div class="qopt"><span class="qo">{icon("check-square")}Proxies, dailies &amp; JPEGs last</span>'
+            f'<span class="qo">{icon("check-square")}Eject drives when done</span></div>')
     if menu:
         rows = (row("arrow-circle-right", C, "Copy 3 items", "41%  ·  318 MB/s  ·  about 9 min left", .41, True, False) +
                 row("shield-check", C, "Check 11 Lakeshore Wedding", "38%  ·  94 MB/s  ·  Studio NAS", .38, False, False) +
-                row("clock", S, "Proxies for 3 items", "Waiting  ·  ProRes 422 Proxy, half size  ·  after the copy is verified") +
                 row("clock", S, "Copy 2 items", "Waiting  ·  99.6 GB to Studio NAS  ·  xxHash64", extra=ctx_menu(), cls=" ctxon") +
                 row("clock", S, "Find duplicates", "Waiting  ·  4 drives") +
+                row("clock", S, "Proxies for 3 items", "Waiting  ·  ProRes 422 Proxy, half size  ·  after the copy is verified") +
                 row("check-circle", G, "Copy Card 02", "1,204 files verified  ·  14 min 20 s"))
         return (f'<div class="card qcol"><div class="qh"><b>Queue</b><b class="g">45%</b><span class="grow"></span><button class="quiet red sm">Stop All</button></div>'
                 f'<div class="meter qbar"><i style="width:45%"></i></div><div class="qs">2 running, 3 waiting  ·  412 MB/s  ·  about 1 hr 10 min left</div>'
-                f'<div class="qrows">{rows}</div></div>')
+                f'<div class="qrows">{rows}</div>{opts}</div>')
     rows = (row("arrow-circle-right", C, "Copy 3 items", "41%  ·  318 MB/s  ·  about 9 min left", .41, True, False) +
             row("shield-check", C, "Check 11 Lakeshore Wedding", "38%  ·  94 MB/s  ·  Studio NAS", .38, False, False) +
             row("clock", S, "Copy 2 items", "Waiting  ·  99.6 GB to Studio NAS  ·  xxHash64") +
@@ -765,7 +768,7 @@ def queue_column(menu=False):
             row("check-circle", G, "Check Brace Homes", "1,284 files  ·  3 need attention"))
     return (f'<div class="card qcol"><div class="qh"><b>Queue</b><b class="g">45%</b><span class="grow"></span><button class="quiet red sm">Stop All</button></div>'
             f'<div class="meter qbar"><i style="width:45%"></i></div><div class="qs">2 running, 1 waiting  ·  412 MB/s  ·  about 18 min left</div>'
-            f'<div class="qrows">{rows}</div></div>')
+            f'<div class="qrows">{rows}</div>{opts}</div>')
 
 def queue_menu_state():
     """queue with more jobs waiting, and a waiting copy right-clicked."""

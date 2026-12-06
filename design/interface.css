@@ -438,6 +438,10 @@ mark{background:none;color:#40D9FF}
 .qrow .meter{height:4px}
 .ql{font-size:10.5px;color:rgba(255,255,255,.55);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .ql.am{color:#FFC74D}
+.qg{width:10px;display:grid;place-items:center;color:rgba(255,255,255,.38);flex:none}.qg .i{width:9px;height:9px}
+.qrows{flex:1;min-height:0}
+.qopt{display:flex;flex-direction:column;gap:6px;padding:8px 4px 2px;border-top:1px solid rgba(255,255,255,.08)}
+.qo{display:flex;align-items:center;gap:6px;font-size:11.5px;color:rgba(255,255,255,.55)}.qo .i{width:12px;height:12px;color:#40D9FF}
 /* Disk Map pages sit beside the rail and the drive list: 802 px of content */
 .win:not(.tool) .dcard,.win:not(.tool) .hero{width:300px}
 .win:not(.tool) .row{grid-template-columns:8px 18px minmax(0,1fr) 56px 68px 38px 24px 24px 10px}
